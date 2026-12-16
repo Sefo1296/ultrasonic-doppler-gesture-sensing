@@ -4,3 +4,14 @@ __pycache__/
 .pytest_cache/ 
 .vscode/ 
 captures/ 
+
+# Doppler Studio, machine-local audio, diagnostics and training outputs
+.venv-studio/
+*.zip
+*.joblib
+*.wav
+*.npz
+.local/
+results/studio/
+results/offline_speed_*/
+models/local/
