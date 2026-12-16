@@ -1,166 +1,89 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**Contactless hand-gesture recognition using a laptop’s built-in speakers and microphones — no camera or external gesture sensor.**
+**Doppler Studio v1.0** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
-This ongoing research prototype transmits high-frequency sound through the laptop speakers and analyzes reflections from a moving hand. Development has progressed from live Doppler visualization and manual-mode gesture detectors to a labeled audio dataset and **offline five-class machine-learning classification**.
+[Engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
-## Latest update — 14 November 2026
+![Native Windows app during a synthetic replay](docs/screens/monitor.png)
 
-- Collected **50 labeled gesture recordings** in two complete sessions (25 per session; 10 per class).
-- Implemented two dataset-capture scripts, including an improved version that records the hand used on each trial and allows retakes.
-- Developed a Google Colab workflow extracting **68 STFT-based Doppler features** from two microphone channels and two ultrasonic carriers.
-- Evaluated **Random Forest** and **RBF Support Vector Machine (SVM)** on identical leave-one-session-out folds.
-- Recorded preliminary accuracy of **98% for Random Forest (49/50)** and **94% for SVM (47/50)** on the two-session dataset.
-- The trained classifiers currently operate **offline on prerecorded WAV files**. Automatic, continuous live five-class AI recognition is not yet implemented.
+## Run on this laptop
 
-**Latest published weekly report:** [Random Forest and SVM Progress Report (PDF)](docs/Ultrasonic%20Weekly%20Report%20RF%20SVM%2014%202026.pdf) · [Word](docs/Ultrasonic%20Weekly%20Report%20RF%20SVM%2014%202026.docx)
+From PowerShell, run the following command. It opens the desktop without transmitting tones.
 
-**AI work:** [SVM vs Random Forest Colab notebook](Ultrasonic_SVM_vs_Random_Forest_Colab.ipynb) · [Technical AI handover](Ultrasonic_Doppler_AI_Full_Handover.md)
+```powershell
+& 'D:\2. PythonProjects\UltrasonicDoppler\studio.cmd'
+```
 
-> **Research limitation:** The 98% and 94% scores are preliminary, session-held-out results from one participant recorded in two closely spaced sessions. They are not demonstrated real-world, cross-user or cross-device accuracy.
+1. Select **Synthetic replay** to see four generated gestures. Use the timeline to inspect a frame. **Open WAV** accepts four-channel signed PCM or float WAV at 48 kHz, up to 128 MiB. Open a trial from a session folder to compare expected and original results when its CSV is present. **Export** saves a new folder with the trial, event summaries, frame traces and current screen. The export includes the full analysis even while the playhead is paused.
+2. For a recorded example, choose the November 20 V4 trial beginning with `13_RIGHT`. The default event model uses microphones 2 and 3. The mic selector controls the signal gate and speed estimate. A trained classifier keeps its own fixed channel mapping. Select **Signal only** for a pure DSP comparison.
+3. **Validation** shows actual matrices and errors from local runs. The slide demo previews actions. Arm it explicitly to act within these slides. LEFT and RIGHT navigate, TOWARD starts autoplay and AWAY pauses. Mappings are editable. Esc stops audio and disarms actions. No keystrokes are sent to other applications.
 
-## Hardware and ultrasonic setup
+## First physical check
 
-| Component | Setup |
+Use the built-in speakers at a low system volume. The 18.5 and 19 kHz tones may be audible. Avoid headphones, Bluetooth and communications mode. The app never changes Windows gains or enhancements.
+
+- In **Devices**, choose the Realtek WASAPI microphone array and speakers. Input 9 and output 8 were present at audit time. Verify the names after every hardware change. Check and save, confirm access, then test left and right at low level. Stop if the routing is wrong or sound is uncomfortable.
+- Start live and stay still for at least two seconds. In Devices, inspect SNR, observed centers and clipping. If reception is weak, verify 48 kHz, microphone permission, four input channels and Windows microphone enhancements. Check that no other app is using the device. Recalibrate after moving the laptop. Avoid increasing volume to force a reading.
+- In Monitor, make one gesture and hold. The gesture is relative to your view of the laptop. TOWARD shortens distance to the laptop. ACTIVE is provisional. The final arrow is in Last event. Blank speed means unavailable. Contrast is an acoustic sign score, not a probability. Stop closes the stream. Live mode does not write audio to disk.
+- For the **first recorded check**, choose Guided study, five trials, enter the measured middle-to-speaker distances, start a new session and choose the hand each time. Mark depths 10 and 30 cm from the edge. Hold the hand vertically with palm facing right. Follow the countdown, move once at GO and hold to STOP. Repeat only execution errors. Clipping and audio warnings are retained. Do not alter past results. Recordings stay under `captures/studio`.
+
+## Clean setup and CLI
+
+For another checkout, use Python 3.13 x64 from the repository root. The original `.venv` and requirements.txt belong to the legacy experiments.
+
+```powershell
+py -3.13 -m venv .venv-studio
+.\.venv-studio\Scripts\python.exe -m pip install -r requirements-studio.txt
+.\studio.cmd replay
+.\studio.cmd devices
+.\studio.cmd
+```
+
+Studio runs in DSP mode if no models exist. For the approved experiments, place the original `gesture_dataset_50_samples.zip` and `speed_direction_validation.zip` in the root. Do not upload the files. The archives are read in memory. The exact V2 rerun additionally uses the inspected local V4 script if its digest matches. Without it the CSV result remains available as **recorded**.
+
+```powershell
+.\studio.cmd train
+.\studio.cmd benchmark
+.\.venv-studio\Scripts\python.exe -m pytest -q tests
+.\studio.cmd replay ".\captures\speed_direction_validation_v4\20261120_200543_127226\13_RIGHT_RIGHT_NORMAL_a01.wav" --model event_weak68_RF --export results\studio\example13
+```
+
+Choose a new export folder each time. Training regenerates local numeric JSON models under `models/local` and outputs in `results/studio/fit`. Benchmarking writes `results/studio/guided`. Archive a run before rerunning if its timing metadata must be retained. Training and inference never consume the unrelated November training experiments. Reopen the desktop after fitting. See the [research ledger](research/README.md) for the Colab compatibility check, notebook parity, stress test and optional transfer experiment.
+
+### Guided CLI and prospective study
+
+After checking the current device names, use this PowerShell alternative to the five-trial GUI study.
+
+```powershell
+.\studio.cmd collect --input 9 --output 8 --model event_weak68_RF --trials 5
+```
+
+The command requests distances and readiness before opening audio. Each attempt has a hand prompt, countdown, GO and STOP. Use Enter or Y to accept, R for execution errors and S to skip. Q between takes pauses the session. Resume with the same settings and `--resume "captures\studio\SESSION"`. A separate **50-trial** study uses `--trials 50 --seed 117`. Ten randomized blocks contain all five labels once per block. Keep the smoke test separate. Use a new seed, day or participant for each prospective session. Get consent before recording other people.
+
+```powershell
+.\studio.cmd score "captures\studio\SESSION"
+```
+
+Replace SESSION with the generated folder. The score uses the original accepted decisions. Missing references stay unscored. For independently measured speed, enter actual travel cm and seconds in the GUI or add an optional session `references.csv` with columns `file,path_mps,radial_speed_mps,radial_displacement_m`. Use matched geometry and time intervals for radial references. Leave unavailable fields empty. A supplied reference row supersedes the GUI reference for that file. Path speed and radial-equivalent speed generally differ. Timed prompts are never reference measurements.
+
+## Evidence and scope
+
+| Experiment | Strict result |
 |---|---|
-| Development laptop | HP EliteBook 845 G8 |
-| Left speaker | 18,500 Hz continuous tone |
-| Right speaker | 19,000 Hz continuous tone |
-| Microphone recording | Four channels, 48,000 samples/second |
-| Dataset recordings | 3.5 seconds per recording; 16-bit PCM WAV |
-| Software | Python, NumPy, SciPy, sounddevice, Matplotlib, scikit-learn; Google Colab for AI experiments |
+| November 6 session holdout, legacy RF / SVM with sklearn 1.6.1 | 49/50 and 47/50 |
+| Same feature contract, sklearn 1.9.1 | 47/50 and 47/50 |
+| November 6 event RF, microphones 2 and 3 | 48/50 |
+| November 20 guided development, V2 / current DSP / event RF | 12/27, 20/27 and 24/27 |
+| November 20, four-channel RF given a fixed trial window | 25/27 |
 
-Earlier experiments used a single 19 kHz carrier. Dual-carrier experiments transmit both frequencies simultaneously and analyze their Doppler sidebands.
+One participant, development-stage selection, no independent live accuracy or physical speed validation. The 27 trials include every miss, rejection and duplicate. The built-in demo is a local interaction example. No external control or safety certification.
 
-## Gesture classes and capabilities
+## Preserved project history
 
-| Capability | Current status |
-|---|---|
-| Ultrasonic transmission and simultaneous microphone recording | Implemented |
-| Live Doppler spectrogram | Implemented |
-| Toward/away rule-based detection | Demonstrated |
-| Horizontal left/right and multi-zone tracking | Experimental prototypes |
-| Four-direction rule-based detection | Demonstrated with **manual H/V mode selection** |
-| Labeled dataset capture | Two completed 25-trial sessions |
-| Offline five-class machine learning | Random Forest and RBF-SVM evaluated |
-| Fully automatic real-time AI gesture recognition | **Not yet implemented** |
-| Independent multi-person / different-day validation | **Not yet completed** |
+- [Original live Doppler](src/live_doppler.py) and [direction detector](src/live_direction_detector.py), plus manual H/V and zoned trackers in [experiments](experiments/). Historical scripts may assume fixed device IDs and older amplitude settings.
+- [October progress](docs/PROGRESS_UPDATE_2026-10-30.md) · [v0.5](docs/Ultrasonic_Doppler_Gesture_Sensing_Progress_Report_v05.pdf) · [November weekly report](docs/Ultrasonic%20Weekly%20Report%20RF%20SVM%2014%202026.pdf) · [Weekly Word](docs/Ultrasonic%20Weekly%20Report%20RF%20SVM%2014%202026.docx)
+- [Main report v0.7 PDF](docs/Ultrasonic%20Main%20Report%20Version%200.7%20November%202026.pdf) · [Main Word](docs/Ultrasonic%20Doppler%20Main%20Progress%20Report%20-%20Version%200.7%20-%2014%20November%202026.docx)
+- [Approved Colab comparison](Ultrasonic_SVM_vs_Random_Forest_Colab.ipynb) · [AI handover](Ultrasonic_Doppler_AI_Full_Handover.md)
 
-The five labeled classes are **LEFT, RIGHT, TOWARD, AWAY, IDLE** (stationary). Gesture labels refer to **movement direction**, not which hand performed the motion.
-
-## Dataset collection — 6 November 2026
-
-Two sessions produced **50 WAV recordings**, with five examples of each class per session:
-
-| Session | Recording count | Notes |
-|---|---:|---|
-| `20261106_015202_P01` | 25 | Initial capture; hand used per trial not reliably logged, therefore marked `UNKNOWN` |
-| `20261106_021610_P01` | 25 | Improved capture; hand recorded per trial and bad attempts can be discarded and repeated |
-
-The participant used a vertical hand orientation, perpendicular to the keyboard, with palm facing right. Starting positions varied. Mic channels 1 and 2 had stronger received ultrasonic signals than channels 3 and 4; the current AI features use the first two channels.
-
-Capture programs:
-- `experiments/collect_gesture_dataset.py`
-- `experiments/collect_gesture_dataset_v2.py`
-
-**Privacy and reproducibility:** Original WAV captures and the dataset ZIP remain local and are not committed to the public repository. To reproduce training, obtain the appropriately shared labeled dataset separately. Do not treat derived figures or summary metrics as substitutes for the raw recordings.
-
-## AI signal processing and evaluation
-
-For each complete recording, the Colab pipeline computes an STFT on each of the first two microphone channels (Hann window; 8192 samples; hop 2048 samples). It measures sideband energy **12–150 Hz above/below** each 18.5 kHz and 19.0 kHz carrier and summarizes spectral balance and activity over time. This yields **68 numerical features per recording**.
-
-Both models use the same feature matrix, labels and **leave-one-session-out** testing: train on Session 1 and test on Session 2, then reverse. This produces 50 held-out predictions, one per recording.
-
-| Metric | Random Forest | RBF-SVM |
-|---|---:|---:|
-| Accuracy | **98.00%** | **94.00%** |
-| Macro precision | 98.18% | 94.85% |
-| Macro recall | 98.00% | 94.00% |
-| Macro F1 | 97.99% | 94.07% |
-| Correct held-out predictions | 49/50 | 47/50 |
-
-The Random Forest uses 300 trees, maximum depth 5 and minimum leaf size 2. The SVM uses an RBF kernel (`C=1.0`, `gamma="scale"`) with `StandardScaler` fitted within each training fold. Scores summarize this **small two-session pilot**, not deployment performance.
-
-The Colab notebook also contains code to generate detailed per-class evaluation outputs; this README does not claim unshared confusion-matrix entries or identify specific misclassified gestures.
-
-## Getting started
-
-Clone and set up a Python environment on Windows:
-
-```powershell
-git clone https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing.git
-cd ultrasonic-doppler-gesture-sensing
-py -3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-Launch the original live Doppler visualizer:
-
-```powershell
-python src/live_doppler.py
-```
-
-Launch a new dataset collection session using the improved recording script:
-
-```powershell
-python experiments/collect_gesture_dataset_v2.py
-```
-
-For the offline comparison, upload [the Colab notebook](Ultrasonic_SVM_vs_Random_Forest_Colab.ipynb) to [Google Colab](https://colab.research.google.com/), then follow its cells and provide the labeled dataset ZIP when prompted. The notebook handles ZIP members with Windows-style backslash paths.
-
-**Audio note:** Existing scripts can contain development-laptop device indices (for example, input 9/output 8), so adjust audio devices for other machines. Disabling Windows microphone enhancements was important for reception near 19 kHz. Use reasonable output volume.
-
-## How Doppler sensing works
-
-Reflections from a moving hand create components above and below the transmitted carriers. Their strength and evolution across time, carriers and microphone channels provide features for detecting motion and classifying gestures.
-
-For an approximately radial reflection, the idealized frequency shift is:
-
-```text
-Δf ≈ (2 × v × f₀) / c
-```
-
-Here, `v` is radial hand speed, `f₀` is the transmitted tone and `c` is the speed of sound. For horizontal movements, multipath propagation and speaker geometry make a simple sign-only rule insufficient; the AI pipeline uses richer temporal and spectral information.
-
-![Recorded hand-motion Doppler spectrogram](assets/Spectogram%20of%20arm%20swing%20detection.png)
-
-## Repository layout
-
-```text
-src/           Original live Doppler and direction detectors
-experiments/   Dual-carrier detection and labeled-data capture scripts
-results/       Previously published analysis figures and results
-assets/        Demonstration images
-docs/          Main technical and weekly progress reports
-captures/      Local raw audio recordings (Git-ignored)
-Ultrasonic_SVM_vs_Random_Forest_Colab.ipynb
-Ultrasonic_Doppler_AI_Full_Handover.md
-requirements.txt
-README.md
-```
-
-## Documentation and development history
-
-- [Weekly RF/SVM report — 14 November 2026](docs/Ultrasonic%20Weekly%20Report%20RF%20SVM%2014%202026.pdf)
-- [October development summary](docs/PROGRESS_UPDATE_2026-10-30.md)
-- [Technical progress report v0.5 (PDF)](docs/Ultrasonic_Doppler_Gesture_Sensing_Progress_Report_v05.pdf)
-- **Main technical progress report v0.7 (43 pages):** [PDF](docs/Ultrasonic%20Main%20Report%20Version%200.7%20November%202026.pdf) · [Editable Word](docs/Ultrasonic%20Doppler%20Main%20Progress%20Report%20-%20Version%200.7%20-%2014%20November%202026.docx). Covers the October development history, November labeled-data collection, and Random Forest/SVM comparison.
-
-## Remaining work
-
-1. Collect additional independent recording sessions with varied users, locations, speeds and days.
-2. Inspect misclassifications and verify the models on fresh data before making reliability claims.
-3. Test other microphone-channel combinations and improved motion segmentation.
-4. Integrate the trained classifier into continuous local audio streaming, with event detection and latency testing.
-5. Improve audio-device portability and reproducible reporting.
-
-## Project team
-
-**Saif Eldin Hany**  
-**Amr Mohamed**  
-**Mohamed Alaa**
-
-Electronics and Communication Engineering Project
-
-**Status:** Active experimental research prototype; offline AI comparison completed, continuous real-time five-class AI recognition pending.
+Saif Eldin Hany · Amr Mohamed · Mohamed Alaa
+Electronics and Communication Engineering
