@@ -17,6 +17,7 @@ from PySide6 import QtWidgets as W
 from . import CLASSES, ROOT, RUNS, audio, collect, models, replay
 from .data import dump
 from .dsp import Engine
+from .spectral import DT
 from .widgets import ARROWS, STYLE, Schematic, box, button, card, fill, fmt, grid, label
 
 PROFILE = ROOT / ".local/devices.json"
@@ -60,6 +61,7 @@ class Studio(W.QMainWindow):
         self.slide = 0
         self.play = False
         self.timer = C.QTimer(self)
+        self.timer.setTimerType(C.Qt.PreciseTimer)
         self.timer.timeout.connect(self.tick)
         self.status = label("OFFLINE", "badge")
         self.note = label("No device open   •   Live recording off", "muted")
@@ -823,7 +825,7 @@ class Studio(W.QMainWindow):
             "Local replay   •   No audio device open   •   Contrast is a DSP sign score. Model confidence is uncalibrated."
         )
         self.compare.setText("Event log uses DSP" if self.info["whole"] else "Analyzed locally")
-        self.timer.start(32)
+        self.resume_clock()
 
     def pause_playback(self):
         if self.mode == "LIVE" and self.busy():
@@ -837,12 +839,20 @@ class Studio(W.QMainWindow):
                 if self.idx >= len(self.frames) - 1:
                     self.seek(0)
                 self.pause.setText("Pause")
-                self.timer.start(32)
+                self.resume_clock()
+
+    def resume_clock(self):
+        self.origin = time.monotonic() - (self.idx + 1) * DT
+        self.timer.start(round(DT * 1000))
 
     def tick(self):
         if not self.frames:
             return
-        self.idx = min(self.idx + 1, len(self.frames) - 1)
+        # Never stretch a recording to match a slow paint cycle. Keep skipped events.
+        due = round((time.monotonic() - self.origin) / DT) - 1
+        if self.timer.isActive() and due <= self.idx:
+            return
+        self.idx = min(max(self.idx + 1, due), len(self.frames) - 1)
         self.timeline.setValue(self.idx)
         f = self.frames[self.idx]
         self.draw(f, self.frames[max(0, self.idx - 320) : self.idx + 1])
@@ -875,6 +885,7 @@ class Studio(W.QMainWindow):
         self.pause.setText("Resume")
         self.idx = index
         self.timeline.setValue(index)
+        self.clock.setText(f"{self.frames[index].t:.2f} s")
         self.history.setRowCount(0)
         self.result.setText("—")
         self.detail.setText("No completed gestures")
