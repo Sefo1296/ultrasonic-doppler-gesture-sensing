@@ -254,13 +254,16 @@ class Engine:
         if self.window == 256:
             rate, coherence, energy = phase_rate(self.iq, self.center)
             # The 16 ms lag aliases fast Doppler. Veto it with the wideband spectrum.
+            # Match the wideband gate's 4 dB hysteresis only after a phase onset.
+            continuing = self.runs and self.runs[-1].phase_pair
+            relative_floor = 0.0009 * (10**-0.4 if continuing else 1.0)
             slow = (
                 usable
                 & (coherence >= 0.90)
                 & (abs(rate) >= 3.25)
                 & (abs(rate) < 12.0)
                 & (energy > 16 * self.phase_noise)
-                & (energy > 0.0009 * scale[..., 0])
+                & (energy > relative_floor * scale[..., 0])
                 & (p[..., MASK >= 18].max(-1) < 0.3 * energy)
             )
             # Mirrored inputs share one vote. Both tones must be observable.

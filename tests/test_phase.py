@@ -55,3 +55,15 @@ def test_wideband_veto_and_stationary_offset():
         axis=0,
     )
     assert outcome(*analyze(x)) == "IDLE"
+
+
+def test_weak_continuous_motion_holds_through_shallow_fade():
+    x = synth(seconds=6, seed=12)
+    echo = synth([(2, 3, 5.5, 5.5)], seconds=6, seed=12) - x
+    t = np.arange(len(x)) / FS
+    # The middle is below the onset floor but still supports coherent motion.
+    gain = 0.075 - 0.030 * np.exp(-(((t - 3.5) / 0.55) ** 2))
+    ev, fr = analyze(x + (gain / 0.48)[:, None] * echo)
+    assert outcome(ev, fr) == "TOWARD" and ev[0].active_s > 2.7
+    # A signal held at the minimum from the start must not open the phase gate.
+    assert outcome(*analyze(x + (0.045 / 0.48) * echo)) == "IDLE"
