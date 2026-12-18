@@ -2,6 +2,8 @@
 
 **Doppler Studio v1.2** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
+**[Main report v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf)** · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
+
 [Recognition results (engine 1.1)](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
 ![Doppler Studio home and gesture workspace](docs/screens/v1.2/welcome.png)

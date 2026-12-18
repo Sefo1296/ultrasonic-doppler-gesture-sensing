@@ -6,6 +6,7 @@
 - Distinguished the two carriers by line pattern and color in Monitor and Review. Speed axes stay in m/s across the full range.
 - Kept the v1.1 signal engine, training protocol, classifier and storage paths. The appearance update introduces no new performance claims.
 - Added palette and control tests. The Windows build verifies icon loading, all models, four generated movements and the review window without opening audio.
+- Published the [weekly series](docs/weekly/README.md) and a cumulative technical report with linked contents and a separate December evaluation.
 - Restored six historical experiment scripts with fixed line endings for checksum-based replay.
 
 ## 1.1 · 18 December 2026 · Local research candidate

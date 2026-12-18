@@ -5,3 +5,6 @@ experiments/guided_speed_direction_test_v4.py text eol=lf
 experiments/live_hand_speed_v1.py text eol=lf
 experiments/live_hand_speed_v2.py text eol=lf
 experiments/offline_hand_speed_v1.py text eol=lf
+
+# Protect PDF cross-reference offsets from Windows line-ending conversion.
+*.pdf binary
