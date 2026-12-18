@@ -1,0 +1,7 @@
+# Keep the original experiment files byte-stable on Windows for replay checks.
+experiments/guided_speed_direction_test.py text eol=lf
+experiments/guided_speed_direction_test_v3.py text eol=lf
+experiments/guided_speed_direction_test_v4.py text eol=lf
+experiments/live_hand_speed_v1.py text eol=lf
+experiments/live_hand_speed_v2.py text eol=lf
+experiments/offline_hand_speed_v1.py text eol=lf

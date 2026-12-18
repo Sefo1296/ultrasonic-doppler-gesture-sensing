@@ -16,3 +16,8 @@ results/studio/
 results/offline_speed_*/
 models/local/
 dist/
+
+# Excluded local training experiment
+/train_gesture_ai.py
+/README_AI_FIRST.txt
+/results/ai_random_forest_*/
