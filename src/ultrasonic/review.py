@@ -4,7 +4,10 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtWidgets as W
 from PySide6 import QtGui as G
-from .widgets import box, button, card, fill, fmt, grid, label
+from PySide6.QtCore import Qt
+
+from .theme import CLAY, GRID, PAPER, PINE, WARNING, plot_axes
+from .widgets import box, carrier_key, button, card, fill, fmt, grid, label
 
 
 class Review(W.QDialog):
@@ -20,19 +23,18 @@ class Review(W.QDialog):
         self.reading = label("", "muted")
         self.caution = label("")
         self.caution.setWordWrap(True)
-        self.caution.setStyleSheet("color:#ffca8f")
-        self.chart = pg.PlotWidget(background="#101e30")
+        self.caution.setStyleSheet(f"color:{WARNING}")
+        self.chart = pg.PlotWidget(background=PAPER)
         self.chart.setMinimumSize(340, 135)
         self.chart.hideButtons()
         self.chart.setMenuEnabled(False)
         self.chart.setMouseEnabled(False, False)
         self.chart.showGrid(x=True, y=True, alpha=0.25)
-        self.chart.setLabel("left", "Shift (Hz)")
-        self.chart.setLabel("bottom", "Stream time (s)")
-        self.chart.addLine(y=0, pen=pg.mkPen("#607895"))
+        plot_axes(self.chart, "Shift (Hz)", "Stream time (s)")
+        self.chart.addLine(y=0, pen=pg.mkPen(GRID))
         self.curves = [
-            self.chart.plot(pen=pg.mkPen(color, width=2.3), connect="finite")
-            for color in ("#68e7d1", "#ffbf78")
+            self.chart.plot(pen=pg.mkPen(color, width=2.3, style=style), connect="finite")
+            for color, style in ((PINE, Qt.SolidLine), (CLAY, Qt.DashLine))
         ]
         self.rows = grid(
             [
@@ -67,10 +69,8 @@ class Review(W.QDialog):
                 ],
             )
             self.rows.item(i, 2).setForeground(
-                G.QColor("#ffca8f" if e.label == "UNKNOWN" else "#7debd8")
+                G.QColor(WARNING if e.label == "UNKNOWN" else PINE)
             )
-        amber = label("●  19.0 kHz")
-        amber.setStyleSheet("color:#ffbf78")
         origin = info.get("origin", "Replay")
         layout = box(
             box(
@@ -84,7 +84,7 @@ class Review(W.QDialog):
             ),
             self.rows,
             card(
-                box(self.heading, None, label("●  18.5 kHz", "tag"), amber),
+                box(self.heading, None, carrier_key()),
                 self.chart,
                 self.votes,
                 self.reading,

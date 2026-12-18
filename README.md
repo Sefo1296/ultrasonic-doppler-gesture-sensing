@@ -1,19 +1,21 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**Doppler Studio v1.1** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**Doppler Studio v1.2** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
-[v1.1 results](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
+[Recognition results (engine 1.1)](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
-![Doppler Studio home and gesture workspace](docs/screens/v1.1/welcome.png)
+![Doppler Studio home and gesture workspace](docs/screens/v1.2/welcome.png)
+
+The cream desktop uses a solid green trace for the left carrier, dashed terracotta for the right and plum for speed. The v1.2 interface keeps the **v1.1 signal engine, model files and results paths** unchanged. A public checkout starts in signal-only mode. The private Windows build also includes the fitted classifiers.
 
 ## Run on this laptop
 
-The local Windows build opens directly from `dist\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+The local Windows build opens directly from `dist\v1.2\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
 
-To run the same release from the source checkout in PowerShell, use the command below. Both launchers start with audio off.
+From the repository root in PowerShell, use the command below after [setup](#clean-setup-and-cli). Both launchers start with audio off.
 
 ```powershell
-& 'D:\2. PythonProjects\UltrasonicDoppler\studio.cmd'
+.\studio.cmd
 ```
 
 1. Select **Synthetic replay** to see four generated gestures. Use the timeline to inspect a frame. **Open WAV** accepts four-channel signed PCM or float WAV at 48 kHz, up to 128 MiB. Open a trial from a session folder to compare expected and original results when its CSV is present. **Export** saves a new folder with the trial, event summaries, frame traces and current screen. The export includes the full analysis even while the playhead is paused.
@@ -24,7 +26,7 @@ To run the same release from the source checkout in PowerShell, use the command 
 
 Leave **Random Forest / 2+3 · event** and **All inputs** selected. Four synchronized inputs feed the motion detector and speed estimate. The trained forest classifies completed motion using microphones 2 and 3. Strong sustained phase evidence can take precedence below the model’s frequency band. Keep horizontal swipes between the two speakers. A lateral swipe past an edge can look like a depth change on both tones. The app cannot localize an untracked hand.
 
-![Native event monitor](docs/screens/v1.1/monitor.png)
+![Native event monitor](docs/screens/v1.2/monitor.png)
 
 After **Stop**, choose **Review** or double-click an event to inspect its model vote, signal decision, signed shifts and speed. **Export** before starting another run. Live review retains the last 1,000 event summaries and up to 20 minutes of derived frames in memory. Export writes CSVs and a monitor image under `results/studio/v1.1/exports`. Live mode never saves a WAV. Guided study does.
 
@@ -32,7 +34,7 @@ After **Stop**, choose **Review** or double-click an event to inspect its model 
 
 Use the built-in speakers at a low system volume. The 18.5 and 19 kHz tones may be audible. Avoid headphones, Bluetooth and communications mode. The app never changes Windows gains or enhancements.
 
-- In **Devices**, choose the Realtek WASAPI microphone array and speakers. Input 9 and output 8 were present at audit time. Verify the names after every hardware change. Check and save, confirm access, then test left and right at low level. Stop if the routing is wrong or sound is uncomfortable.
+- In **Devices**, choose the Realtek WASAPI microphone array and speakers. Hardware IDs can change. Verify the names after every hardware change. Select **Check & save**, confirm access, then test left and right at low level. Stop if the routing is wrong or sound is uncomfortable.
 - Start live and stay still until IDLE. Calibration is followed by a 256 ms quiet check. In Devices, inspect SNR, observed centers and clipping. If reception is weak, verify 48 kHz, microphone permission, four input channels and Windows microphone enhancements. Check that no other app is using the device. Recalibrate after moving the laptop. Avoid increasing volume to force a reading.
 - In Monitor, make one gesture and hold. The gesture is relative to your view of the laptop. TOWARD shortens distance to the laptop. ACTIVE is provisional. The final arrow is in Last event. Blank speed means unavailable. Contrast is an acoustic sign score, not a probability. Stop closes the stream. Live mode does not write audio to disk.
 - For the **first recorded check**, choose Guided study, five trials, enter the measured middle-to-speaker distances, start a new session and choose the hand each time. Mark depths 10 and 30 cm from the edge. Hold the hand vertically with palm facing right. Follow the countdown, move once at GO and hold to STOP. Repeat only execution errors. Clipping and audio warnings are retained. Do not alter past results. Recordings stay under `captures/studio`.
@@ -49,16 +51,16 @@ py -3.13 -m venv .venv-studio
 .\studio.cmd
 ```
 
-Studio runs in DSP mode if no models exist. For the approved experiments, place the original `gesture_dataset_50_samples.zip` and `speed_direction_validation.zip` in the root. Do not upload the files. The archives are read in memory. The exact V2 rerun additionally uses the inspected local V4 script if its digest matches. Without it the CSV result remains available as **recorded**.
+Studio runs in DSP mode if no models exist. For the approved experiments, place the original `gesture_dataset_50_samples.zip` and `speed_direction_validation.zip` in the root. Do not upload the files. The archives are read in memory. The exact V2 rerun checks the digest of the [preserved V4 script](experiments/guided_speed_direction_test_v4.py). Without it the CSV result remains available as **recorded**.
 
 ```powershell
 .\studio.cmd train
 .\studio.cmd benchmark
 .\.venv-studio\Scripts\python.exe -m pytest -q tests
-.\studio.cmd replay ".\captures\speed_direction_validation_v4\20261120_200543_127226\13_RIGHT_RIGHT_NORMAL_a01.wav" --model event_weak68_RF --export results\studio\example13
+.\studio.cmd replay ".\path\to\your-trial.wav" --model event_weak68_RF --export results\studio\example
 ```
 
-Choose a new export folder each time. Training regenerates local numeric JSON models under `models/local/v1.1` and outputs in `results/studio/v1.1/fit`. Benchmarking writes `results/studio/v1.1/guided`. Archive a run before rerunning if its timing metadata must be retained. Training and inference never consume the unrelated November training experiments. Reopen the desktop after fitting. See the [research ledger](research/README.md) for the Colab compatibility check, notebook parity, stress test and optional transfer experiment.
+Substitute the path to a local four-channel WAV in the last command. Choose a new export folder each time. Training regenerates local numeric JSON models under `models/local/v1.1` and outputs in `results/studio/v1.1/fit`. Benchmarking writes `results/studio/v1.1/guided`. Archive a run before rerunning if its timing metadata must be retained. Training and inference never consume the unrelated November training experiments. Reopen the desktop after fitting. See the [research ledger](research/README.md) for the Colab compatibility check, notebook parity, stress test and optional transfer experiment.
 
 ### Resume the edge investigation
 

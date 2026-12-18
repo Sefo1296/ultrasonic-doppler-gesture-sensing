@@ -19,6 +19,11 @@ def verify():
     try:
         assert ROOT == Path(sys.executable).parent
         assert w.model.currentData() == "event_weak68_RF" and not w.consent.isChecked()
+        from ultrasonic.theme import ICONS
+        from PySide6.QtGui import QPixmap
+
+        for icon in ["check", "up", "down"]:
+            assert not QPixmap(f"{ICONS}/{icon}.svg").isNull(), icon
         for name in models.available():
             models.load(name)
         w.demo.click()

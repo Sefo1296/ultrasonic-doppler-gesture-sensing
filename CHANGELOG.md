@@ -1,5 +1,13 @@
 # Change log
 
+## 1.2 · 18 December 2026 · Desktop presentation
+
+- Replaced the navy desktop with cream panels, a terracotta primary action, higher-contrast checkboxes and updated application artwork.
+- Distinguished the two carriers by line pattern and color in Monitor and Review. Speed axes stay in m/s across the full range.
+- Kept the v1.1 signal engine, training protocol, classifier and storage paths. The appearance update introduces no new performance claims.
+- Added palette and control tests. The Windows build verifies icon loading, all models, four generated movements and the review window without opening audio.
+- Restored six historical experiment scripts with fixed line endings for checksum-based replay.
+
 ## 1.1 · 18 December 2026 · Local research candidate
 
 - Added a quiet-window check before live recognition and after signal loss. Uncued replay improved from 17/27 to 22/27 on the same development files.

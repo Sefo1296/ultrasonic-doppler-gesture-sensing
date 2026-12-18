@@ -15,7 +15,7 @@ if __name__ == "__main__":
     win.setAttribute(C.Qt.WA_DontShowOnScreen)
     win.resize(1210, 660)
     win.show()
-    folder = ROOT / "docs/screens/v1.1"
+    folder = ROOT / "docs/screens/v1.2"
     folder.mkdir(exist_ok=True, parents=True)
     app.processEvents()
     assert win.grab().save(str(folder / "welcome.png"))

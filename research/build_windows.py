@@ -48,6 +48,8 @@ def build(output):
             str(ROOT / "src"),
             "--add-data",
             str(ROOT / "src/ultrasonic/*.py") + ":ultrasonic",
+            "--add-data",
+            str(ROOT / "src/ultrasonic/icons/*.svg") + ":ultrasonic/icons",
             "--exclude-module",
             "pytest",
             "--exclude-module",

@@ -19,9 +19,10 @@ from .data import dump
 from .dsp import Engine
 from .review import Review
 from .spectral import DT
+from .theme import CLAY, PAPER, PINE, PLUM, STYLE, WARNING, palette, plot_axes
 from .widgets import (
     ARROWS,
-    STYLE,
+    carrier_key,
     WorkspaceMap,
     studio_icon,
     Schematic,
@@ -61,7 +62,8 @@ class Worker(C.QThread):
 class Studio(W.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Doppler Studio   •   1.1   /   Acoustic gesture sensing")
+        self.setWindowTitle("Doppler Studio   •   1.2   /   Acoustic gesture sensing")
+        self.setPalette(palette(self.palette()))
         self.setStyleSheet(STYLE)
         self.setWindowIcon(studio_icon())
         self.resize(1220, 825)
@@ -190,16 +192,14 @@ class Studio(W.QMainWindow):
             top.setStretch(i, s)
         self.frequency = self.plot("Hz")
         self.velocity = self.plot("m/s")
-        self.lcurve = self.frequency.plot(pen=pg.mkPen("#68e7d1", width=2.4), connect="finite")
-        self.rcurve = self.frequency.plot(pen=pg.mkPen("#ffbf78", width=2.2), connect="finite")
-        self.vcurve = self.velocity.plot(pen=pg.mkPen("#89a9ff", width=2.4), connect="finite")
+        self.lcurve = self.frequency.plot(pen=pg.mkPen(PINE, width=2.4), connect="finite")
+        self.rcurve = self.frequency.plot(pen=pg.mkPen(CLAY, width=2.2, style=C.Qt.DashLine), connect="finite")
+        self.vcurve = self.velocity.plot(pen=pg.mkPen(PLUM, width=2.4), connect="finite")
         self.frequency.setYRange(-100, 100)
         self.velocity.setYRange(0, 1)
-        amber = label("●  19.0 kHz")
-        amber.setStyleSheet("color:#ffbf78")
         graphs = box(
             card(
-                box(label("Signed Doppler shift"), None, label("●  18.5 kHz", "tag"), amber),
+                box(label("Signed Doppler shift"), None, carrier_key()),
                 self.frequency,
             ),
             card(
@@ -268,7 +268,7 @@ class Studio(W.QMainWindow):
         intro = box(
             None,
             self.recognizer,
-            label("Gesture recognition", "number"),
+            label("Gesture recognition", "hero"),
             self.model_hint,
             actions,
             None,
@@ -332,16 +332,13 @@ class Studio(W.QMainWindow):
             self.load_file(None)
 
     def plot(self, unit):
-        p = pg.PlotWidget(background="#101e30")
+        p = pg.PlotWidget(background=PAPER)
         p.setMinimumSize(240, 100)
         p.setMouseEnabled(False, False)
         p.setMenuEnabled(False)
         p.hideButtons()
         p.showGrid(x=True, y=True, alpha=0.17)
-        p.setLabel("left", unit, color="#9eb2ce")
-        for side in ("left", "bottom"):
-            p.getAxis(side).setTextPen("#9eb2ce")
-            p.getAxis(side).setPen("#2a4159")
+        plot_axes(p, unit)
         return p
 
     def devices(self):
@@ -361,17 +358,20 @@ class Studio(W.QMainWindow):
             "Choose endpoints and check settings. Hardware IDs can change.", "muted"
         )
         self.devstatus.setWordWrap(True)
+        endpoints = box(label("Input"), self.inp, label("Output"), self.out)
+        endpoints.setStretch(1, 1)
+        endpoints.setStretch(3, 1)
         return box(
             label("Audio & calibration", "heading"),
             card(
                 label("DUPLEX PROFILE   /   48 kHz   •   4 IN   /   2 OUT", "tag"),
-                box(label("Input"), self.inp, label("Output"), self.out),
+                endpoints,
                 box(
                     label("Tone amplitude"),
                     self.amp,
                     None,
                     button("Refresh", self.populate),
-                    button("Check & save", self.check_devices, "primary"),
+                    button("Check && save", self.check_devices, "primary"),
                 ),
                 self.devstatus,
             ),
@@ -1258,7 +1258,7 @@ class Studio(W.QMainWindow):
 
     def add_event(self, e):
         self.result.setText(ARROWS.get(e.label, "") + "   " + e.label)
-        self.result.setStyleSheet("color:#ffca8f" if e.label == "UNKNOWN" else "")
+        self.result.setStyleSheet(f"color:{WARNING}" if e.label == "UNKNOWN" else "")
         source = self.info.get("model")
         method = source.rsplit("_", 1)[-1] if source and e.source == "Model" else e.source
         self.method_tag.setText(method if e.label != "UNKNOWN" else "Unresolved")
@@ -1285,7 +1285,7 @@ class Studio(W.QMainWindow):
             e.note or f"DSP {e.dsp}, median {fmt(e.median)} m/s, path {fmt(e.path)} m"
         )
         self.history.item(0, 1).setForeground(
-            G.QColor("#ffca8f" if e.label == "UNKNOWN" else "#78e0d1")
+            G.QColor(WARNING if e.label == "UNKNOWN" else PINE)
         )
         if e.note and self.mode == "LIVE":
             self.compare.setText(e.note)
