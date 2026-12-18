@@ -8,7 +8,7 @@ from . import FS, TONES
 from .data import normalize
 
 EPS = 1e-15
-SCHEMAS = {"legacy68": (0, 1), "weak68": (2, 3), "multi136": (0, 1, 2, 3)}
+SCHEMAS = {"legacy68": (0, 1), "weak68": (2, 3), "multi136": (0, 1, 2, 3), "motion80": (0, 1, 2, 3)}
 
 
 def features(audio, sr=FS, schema="legacy68"):
@@ -25,6 +25,25 @@ def features(audio, sr=FS, schema="legacy68"):
             p = power[(d >= 12) & (d <= 150)].sum(0)
             n = power[(d <= -12) & (d >= -150)].sum(0)
             c = power[abs(d) <= 12].sum(0)
+            if schema == "motion80":
+                # Relative energy and direction across the whole event and its thirds.
+                # Normalize per channel so the quiet microphones retain their own evidence.
+                key = f"ch{ch + 1}_f{carrier}_"
+                total = p + n
+                contrast = (p - n) / (total + EPS)
+                strength = np.log10((total + EPS) / (c + EPS))
+                out[key + "contrast"] = float((p - n).sum() / (total.sum() + EPS))
+                out[key + "variability"] = float(np.std(contrast))
+                out[key + "activity_peak"] = float(np.percentile(strength, 90))
+                out[key + "activity_span"] = float(np.ptp(strength))
+                for i, indices in enumerate(np.array_split(np.arange(len(total)), 3)):
+                    out[key + f"direction_{i}"] = float(
+                        (p[indices] - n[indices]).sum() / (total[indices].sum() + EPS)
+                    )
+                    out[key + f"activity_{i}"] = (
+                        float(strength[indices].mean()) if len(indices) else 0.0
+                    )
+                continue
             b = np.log10((p + EPS) / (n + EPS))
             a = np.log10((p + n + EPS) / (c + EPS))
             pos = np.log10((p + EPS) / (c + EPS))
