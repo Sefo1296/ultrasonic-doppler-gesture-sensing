@@ -25,7 +25,7 @@ def test_readout_contrast():
 
 def test_monitor_keys_and_controls(monkeypatch):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setattr("ultrasonic.app.audio.devices", lambda: [])
+    monkeypatch.setattr("ultrasonic.app.audio.devices", list)
     studio = Studio()
     try:
         for name in ("down", "up", "check"):
