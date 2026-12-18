@@ -126,3 +126,54 @@ def test_live_missing_data_stops(monkeypatch):
     d.blocks.get = disconnected
     with pytest.raises(RuntimeError, match="No audio received"):
         d.get()
+
+
+def test_diagnostic_capture_keeps_prompt_out_of_predictor(monkeypatch, tmp_path):
+    from ultrasonic.synthetic import synth
+    import threading
+    import json
+    import ultrasonic.study as study
+    from scipy.io import wavfile
+
+    monkeypatch.setattr(collect, "ROOT", tmp_path)
+    monkeypatch.setattr(study, "RUNS", tmp_path)
+    settings = (9, 8, 0.035)
+    folder = collect.new_session(8, settings, None)
+    plan = json.loads((folder / "config.json").read_text())["plan"]
+    assert [r["expected"] for r in plan] == [
+        "LEFT",
+        "RIGHT",
+        "TOWARD",
+        "AWAY",
+        "RIGHT",
+        "LEFT",
+        "TOWARD",
+        "AWAY",
+    ]
+    x = synth([(4.4, 3, 5.4, 5.54)], seconds=10)
+
+    class Fake:
+        def __init__(self, *_):
+            self.i = self.drops = self.warnings = 0
+            self.profile = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def get(self):
+            i = self.i
+            self.i += HOP
+            return i, x[i : i + HOP], False
+
+    monkeypatch.setattr(collect, "Duplex", Fake)
+    row = collect.take(folder, "LEFT", settings, None, lambda text: None, threading.Event())
+    assert row["expected"] == "LEFT" and row["prediction"] == "TOWARD"
+    assert len(wavfile.read(folder / row["file"])[1]) == 8.5 * FS
+    collect.decision(folder, row, "accept")
+    result = study.evaluate(folder)
+    assert result["purpose"] == "development" and result["overall"]["correct"] == 0
+    assert (tmp_path / "diagnostics" / folder.name / "metrics.json").is_file()
+    assert not (tmp_path / "prospective").exists()

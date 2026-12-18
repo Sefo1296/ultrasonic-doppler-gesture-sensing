@@ -46,7 +46,7 @@ def test_slow_reject_common_amplitude_change_and_one_input():
 
 def test_wideband_veto_and_stationary_offset():
     # 67.5 Hz aliases to +5 Hz in the decimated lag estimator.
-    ev, fr = analyze(synth([(2, 1, 67.5, 67.5)]))
+    _, fr = analyze(synth([(2, 1, 67.5, 67.5)]))
     f = min(fr, key=lambda f: abs(f.t - 2.5))
     assert np.allclose(f.shifts, 67.5, atol=0.2) and not f.phase_pair
     t = np.arange(FS * 4) / FS

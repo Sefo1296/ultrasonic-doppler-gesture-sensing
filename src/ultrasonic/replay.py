@@ -40,6 +40,8 @@ def replay(file=None, name=None, mics=(0, 1, 2, 3)):
         mics=mics,
     )
     label = outcome(events, frames)
+    if not file:
+        label = " / ".join(e.label for e in events) or label
     if whole:
         clip = x[go - FS // 2 : go + 3 * FS] if go >= FS // 2 else x
         if len(clip) != 168000:
@@ -51,6 +53,9 @@ def replay(file=None, name=None, mics=(0, 1, 2, 3)):
         events,
         frames,
         dict(
+            origin="WAV" if file else "Synthetic",
+            model=name,
+            mics=str(mics),
             expected=row.get("expected", row.get("label", "—")),
             old=row.get("prediction", "—"),
             prediction=label,
@@ -75,11 +80,13 @@ def export(folder, events, frames, info):
             shift_left=f.shifts[0],
             shift_right=f.shifts[1],
             strength_db=f.strength,
+            phase_pair=f.phase_pair,
         )
         for i in range(4):
             row[f"clip{i}"] = f.clipped[i]
             for j in range(2):
                 row[f"snr{i}_{j}"] = f.snr[i, j]
+                row[f"valid{i}_{j}"] = int(f.valid[i, j])
                 row[f"balance{i}_{j}"] = f.balance[i, j]
         rows.append(row)
     table(folder / "trace.csv", rows)

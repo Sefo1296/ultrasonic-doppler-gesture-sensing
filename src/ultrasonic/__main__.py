@@ -18,7 +18,7 @@ def main():
     c.add_argument("--input", type=int, required=True)
     c.add_argument("--output", type=int, required=True)
     c.add_argument("--amplitude", type=float, default=0.035)
-    c.add_argument("--trials", type=int, choices=[5, 50], default=5)
+    c.add_argument("--trials", type=int, choices=[5, 8, 50], default=5)
     c.add_argument("--resume")
     c.add_argument("--seed", type=int, default=42)
     c.add_argument("--model")

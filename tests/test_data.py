@@ -115,3 +115,14 @@ def test_default_guided_replay():
         (17, "MULTIPLE"),
         (23, "TOWARD"),
     ]
+
+
+def test_motion_feature_contract():
+    from ultrasonic.features import features
+
+    x = synth([(0, 1, 35, -25)], seconds=1)
+    a = features(x, schema="motion80")
+    assert len(a) == 80 and all(np.isfinite(list(a.values())))
+    assert a["ch1_f18500_contrast"] > 0.9 and a["ch1_f19000_contrast"] < -0.9
+    assert list(a) == models.contract("motion80")["feature_columns"]
+    assert np.isfinite(list(features(x[:10240], schema="motion80").values())).all()

@@ -42,6 +42,8 @@ def evaluate(folder):
                     raise ValueError("Duplicate reference")
                 refs[row["file"]] = row
     for r in accepted:
+        if not 1 <= int(r["trial"]) <= len(cfg["plan"]):
+            raise ValueError("Trial outside plan")
         if cfg["plan"][int(r["trial"]) - 1]["expected"] != r["expected"]:
             raise ValueError("Prompt and decision disagree")
         if r["events"] == "0" and r["expected"] != "IDLE" and r["prediction"] == "IDLE":
@@ -79,7 +81,9 @@ def evaluate(folder):
         return result
 
     result = dict(
+        purpose=cfg.get("purpose", "legacy"),
         planned=len(cfg["plan"]),
+        accepted=len(accepted),
         attempts=len(attempts),
         model_hash=cfg["model_hash"],
         skipped=sum(r["decision"] == "skip" for r in attempts),
@@ -90,7 +94,12 @@ def evaluate(folder):
             v: metrics([r for r in accepted if r[key] == v])
             for v in sorted({r[key] for r in accepted})
         }
-    output = RUNS / "prospective" / folder.resolve().name
+    group = (
+        "diagnostics"
+        if result["purpose"] == "development"
+        else ("smoke" if result["purpose"] == "smoke" else "prospective")
+    )
+    output = RUNS / group / folder.resolve().name
     dump(output / "metrics.json", result)
     table(output / "predictions.csv", accepted)
     return result
