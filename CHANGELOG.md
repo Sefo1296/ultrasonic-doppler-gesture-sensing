@@ -1,5 +1,14 @@
 # Change log
 
+## 1.1 · 18 December 2026 · Local research candidate
+
+- Added a quiet-window check before live recognition and after signal loss. Uncued replay improved from 17/27 to 22/27 on the same development files.
+- Added low-rate phase tracking with anti-alias and microphone checks. Censored peak bins no longer create artificial minimum speeds.
+- Retrained approved models into a separate directory, compared an 80-feature classifier and retained the event Random Forest.
+- Added a desktop welcome view, adaptive plots, per-event decisions, live trace export after Stop, and score review for guided studies.
+- Added independent prompts for outer edges and slow vertical paths, synthetic challenges, a geometry simulation and a new [evaluation](docs/REPORT_v1_1.md).
+- Preserved the 1.0 outputs. Sessions created with older analysis code remain available for replay. Start a new session for acquisition after upgrading.
+
 ## 1.0 · 16 December 2026 · Local research candidate
 
 - Added Doppler Studio for Windows with monitored full-duplex audio, device validation, stationary calibration, replay, event history, export, study capture, validation matrices and a local slide demo.

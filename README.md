@@ -1,14 +1,16 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**Doppler Studio v1.0** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**Doppler Studio v1.1** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
-[Engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
+[v1.1 results](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
-![Native Windows app during a synthetic replay](docs/screens/monitor.png)
+![Doppler Studio home and gesture workspace](docs/screens/v1.1/welcome.png)
 
 ## Run on this laptop
 
-From PowerShell, run the following command. It opens the desktop without transmitting tones.
+The local Windows build opens directly from `dist\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+
+To run the same release from the source checkout in PowerShell, use the command below. Both launchers start with audio off.
 
 ```powershell
 & 'D:\2. PythonProjects\UltrasonicDoppler\studio.cmd'
@@ -18,12 +20,20 @@ From PowerShell, run the following command. It opens the desktop without transmi
 2. For a recorded example, choose the November 20 V4 trial beginning with `13_RIGHT`. The default event model uses microphones 2 and 3. The mic selector controls the signal gate and speed estimate. A trained classifier keeps its own fixed channel mapping. Select **Signal only** for a pure DSP comparison.
 3. **Validation** shows actual matrices and errors from local runs. The slide demo previews actions. Arm it explicitly to act within these slides. LEFT and RIGHT navigate, TOWARD starts autoplay and AWAY pauses. Mappings are editable. Esc stops audio and disarms actions. No keystrokes are sent to other applications.
 
+### Automatic recognition
+
+Leave **Random Forest / 2+3 · event** and **All inputs** selected. Four synchronized inputs feed the motion detector and speed estimate. The trained forest classifies completed motion using microphones 2 and 3. Strong sustained phase evidence can take precedence below the model’s frequency band. Keep horizontal swipes between the two speakers. A lateral swipe past an edge can look like a depth change on both tones. The app cannot localize an untracked hand.
+
+![Native event monitor](docs/screens/v1.1/monitor.png)
+
+After **Stop**, choose **Review** or double-click an event to inspect its model vote, signal decision, signed shifts and speed. **Export** before starting another run. Live review retains the last 1,000 event summaries and up to 20 minutes of derived frames in memory. Export writes CSVs and a monitor image under `results/studio/v1.1/exports`. Live mode never saves a WAV. Guided study does.
+
 ## First physical check
 
 Use the built-in speakers at a low system volume. The 18.5 and 19 kHz tones may be audible. Avoid headphones, Bluetooth and communications mode. The app never changes Windows gains or enhancements.
 
 - In **Devices**, choose the Realtek WASAPI microphone array and speakers. Input 9 and output 8 were present at audit time. Verify the names after every hardware change. Check and save, confirm access, then test left and right at low level. Stop if the routing is wrong or sound is uncomfortable.
-- Start live and stay still for at least two seconds. In Devices, inspect SNR, observed centers and clipping. If reception is weak, verify 48 kHz, microphone permission, four input channels and Windows microphone enhancements. Check that no other app is using the device. Recalibrate after moving the laptop. Avoid increasing volume to force a reading.
+- Start live and stay still until IDLE. Calibration is followed by a 256 ms quiet check. In Devices, inspect SNR, observed centers and clipping. If reception is weak, verify 48 kHz, microphone permission, four input channels and Windows microphone enhancements. Check that no other app is using the device. Recalibrate after moving the laptop. Avoid increasing volume to force a reading.
 - In Monitor, make one gesture and hold. The gesture is relative to your view of the laptop. TOWARD shortens distance to the laptop. ACTIVE is provisional. The final arrow is in Last event. Blank speed means unavailable. Contrast is an acoustic sign score, not a probability. Stop closes the stream. Live mode does not write audio to disk.
 - For the **first recorded check**, choose Guided study, five trials, enter the measured middle-to-speaker distances, start a new session and choose the hand each time. Mark depths 10 and 30 cm from the edge. Hold the hand vertically with palm facing right. Follow the countdown, move once at GO and hold to STOP. Repeat only execution errors. Clipping and audio warnings are retained. Do not alter past results. Recordings stay under `captures/studio`.
 
@@ -48,7 +58,11 @@ Studio runs in DSP mode if no models exist. For the approved experiments, place 
 .\studio.cmd replay ".\captures\speed_direction_validation_v4\20261120_200543_127226\13_RIGHT_RIGHT_NORMAL_a01.wav" --model event_weak68_RF --export results\studio\example13
 ```
 
-Choose a new export folder each time. Training regenerates local numeric JSON models under `models/local` and outputs in `results/studio/fit`. Benchmarking writes `results/studio/guided`. Archive a run before rerunning if its timing metadata must be retained. Training and inference never consume the unrelated November training experiments. Reopen the desktop after fitting. See the [research ledger](research/README.md) for the Colab compatibility check, notebook parity, stress test and optional transfer experiment.
+Choose a new export folder each time. Training regenerates local numeric JSON models under `models/local/v1.1` and outputs in `results/studio/v1.1/fit`. Benchmarking writes `results/studio/v1.1/guided`. Archive a run before rerunning if its timing metadata must be retained. Training and inference never consume the unrelated November training experiments. Reopen the desktop after fitting. See the [research ledger](research/README.md) for the Colab compatibility check, notebook parity, stress test and optional transfer experiment.
+
+### Resume the edge investigation
+
+Select **Guided study → 8 / Edge + slow motion → New session** after device setup. Choose the hand, then **Begin attempt**. Each attempt records locally. The first movement starts 10 cm above the left speaker. Move 15 cm outward to the left in 1.5 s at GO, hold until STOP, and review execution. The return movement is a separate take. The protocol includes 3-second vertical movements on both sides, with the palm facing down. Mark heights 10 and 25 cm above each speaker. These are diagnostic trials separate from the balanced study. Use **Session results** for the accepted trials or **Leave** to pause. CLI equivalent uses `--trials 8`.
 
 ### Guided CLI and prospective study
 
@@ -74,7 +88,8 @@ Replace SESSION with the generated folder. The score uses the original accepted 
 | Same feature contract, sklearn 1.9.1 | 47/50 and 47/50 |
 | November 6 event RF, microphones 2 and 3 | 48/50 |
 | November 20 guided development, V2 / current DSP / event RF | 12/27, 20/27 and 24/27 |
-| November 20, four-channel RF given a fixed trial window | 25/27 |
+| Same November 20 files with no GO cue, before / after the quiet check | 17/27 and 22/27 |
+| November 20, four-channel RF given a fixed trial window, multi136 / motion80 | 25/27 and 26/27 |
 
 One participant, development-stage selection, no independent live accuracy or physical speed validation. The 27 trials include every miss, rejection and duplicate. The built-in demo is a local interaction example. No external control or safety certification.
 
