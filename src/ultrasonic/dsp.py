@@ -7,7 +7,7 @@ import numpy as np
 
 from . import FS, TONES
 from .data import normalize
-from .spectral import DT, HOP, OFFSETS, N, centers, down, interpolate, spectrum
+from .spectral import DT, HOP, OFFSETS, N, centers, down, interpolate, spectrum, phase_rate
 
 DIRECTIONS = {
     (True, False): "LEFT",
@@ -34,6 +34,7 @@ class Frame:
     balance: np.ndarray
     centers: np.ndarray
     valid: np.ndarray
+    phase_pair: str = ""
 
     @property
     def t(self):
@@ -61,9 +62,26 @@ class Event:
     measured_s: float
     reason: str
     clip: np.ndarray | None = field(default=None, repr=False)
+    model_vote: str = ""
+    phase_pair: str = ""
+    source: str = "DSP"
+
+    @property
+    def note(self):
+        if self.reason:
+            return self.reason
+        if self.label == "UNKNOWN":
+            return (
+                "Model voted idle"
+                if self.model_vote == "IDLE"
+                else "Insufficient direction evidence"
+            )
+        if self.label in ("TOWARD", "AWAY") and self.dsp == self.label:
+            return "Edge swipes can resemble depth"
+        return ""
 
     def row(self):
-        return {k: v for k, v in vars(self).items() if k != "clip"}
+        return {k: v for k, v in vars(self).items() if k != "clip"} | {"note": self.note}
 
 
 def radial(df, carrier):
@@ -76,6 +94,14 @@ def rejection(frames, quality, channels):
     if not all(f.valid[list(channels)].all() for f in frames):
         return "model input unreliable"
     return ""
+
+
+def decision(vote, dsp, phase_pair):
+    # The legacy model excludes offsets below 12 Hz. Only prefer the phase
+    # estimate there when BOTH tones show sustained, high-contrast motion.
+    if phase_pair and phase_pair == dsp:
+        return dsp, "Phase + DSP"
+    return ("UNKNOWN" if vote == "IDLE" else vote), "Model"
 
 
 def direction(power):
@@ -164,12 +190,15 @@ class Engine:
         t = self.cursor - round(self.window * FS / 2000)
         blank = np.full(2, np.nan)
         if self.bg is None:
-            self.cal.append((p, c))
+            self.cal.append((p, c, self.iq))
             if self.steps >= self.duration:
-                powers, carriers = map(np.stack, zip(*self.cal, strict=False))
+                powers, carriers, blocks = map(np.stack, zip(*self.cal, strict=False))
                 self.base = np.median(carriers, axis=0)
                 self.bg = np.median(powers, axis=0)
-                self.center = centers(self.iq)
+                self.center = np.median([centers(b) for b in blocks], axis=0)
+                self.phase_noise = np.median(
+                    [phase_rate(b, self.center)[2] for b in blocks], axis=0
+                )
                 sample = np.concatenate(self.raw)
                 with np.errstate(invalid="ignore", divide="ignore"):
                     corr = np.nan_to_num(abs(np.corrcoef(sample.T)))
@@ -220,17 +249,47 @@ class Engine:
         cum = np.cumsum(self.weights[order] * usable.any(1)[order])
         score = float(strength[order[np.searchsorted(cum, cum[-1] * 0.5, side="right")]])
         hit = score >= (6 if self.runs else 10)
+        phase_pair = ""
+        slow = np.zeros_like(usable)
+        if self.window == 256:
+            rate, coherence, energy = phase_rate(self.iq, self.center)
+            # The 16 ms lag aliases fast Doppler. Veto it with the wideband spectrum.
+            slow = (
+                usable
+                & (coherence >= 0.90)
+                & (abs(rate) >= 3.25)
+                & (abs(rate) < 12.0)
+                & (energy > 16 * self.phase_noise)
+                & (energy > 0.0009 * scale[..., 0])
+                & (p[..., MASK >= 18].max(-1) < 0.3 * energy)
+            )
+            # Mirrored inputs share one vote. Both tones must be observable.
+            votes = self.weights[:, None] * slow * np.sign(rate)
+            if (abs(votes.sum(0)) >= 1.5).all():
+                phase_pair = DIRECTIONS[tuple(votes.sum(0) > 0)]
+                hit = True
         # Avoid letting a single deep fade dominate the vote. Keep both signs.
         reliability = self.weights[:, None] * np.clip((snr - 15) / 15, 0, 1) * usable
         evidence = np.stack([q[..., OFFSETS > 0].sum(-1), q[..., OFFSETS < 0].sum(-1)], axis=-1)
+        if phase_pair:
+            side = np.stack((rate > 0, rate < 0), axis=-1)
+            evidence += side * (slow * energy / scale[..., 0])[..., None]
         evidence *= (reliability / np.maximum(1, evidence.sum(-1)))[:, :, None]
         balance = (evidence[..., 0] - evidence[..., 1]) / (evidence.sum(-1) + EPS)
         shifts = blank.copy()
         speed = None
         if hit:
-            peaks = interpolate(p) - self.center
+            peak_bins = interpolate(p)
+            peaks = peak_bins - self.center
+            if self.window == 256:
+                peaks = np.where(slow, rate, peaks)
             for j in range(2):
                 good = (contrast[:, j].max(1) > -6) & (abs(balance[:, j]) > 0.15) & usable[:, j]
+                if phase_pair:
+                    good |= slow[:, j]
+                if self.window == 256:
+                    # The first spectral bin is a censoring limit, not a speed measurement.
+                    good &= slow[:, j] | (abs(peak_bins[:, j]) > MASK.min())
                 if good.any():
                     w = reliability[:, j] * good * np.sqrt(evidence[:, j, :].sum(1))
                     idx = peaks[:, j].argsort()
@@ -257,6 +316,7 @@ class Engine:
             balance,
             self.center + TONES,
             valid,
+            phase_pair,
         )
         if t < self.gate:
             frame.state = "PRE-ROLL"
@@ -284,7 +344,7 @@ class Engine:
     def _close(self, out, reason=""):
         frames, self.runs = self.runs, []
         self.gap = 0
-        if len(frames) < 7:
+        if len(frames) < 7 or (len(frames) < 12 and all(f.strength < 10 for f in frames)):
             self.rejected += 1
             return
         self.cool = 2
@@ -293,6 +353,9 @@ class Engine:
         integrated = np.sum([f.evidence for f in frames], axis=0)
         dsp, quality = direction(integrated)
         label = dsp
+        model_vote, source = "", "DSP"
+        supported = sum(bool(f.phase_pair) and f.phase_pair == dsp for f in frames)
+        phase_pair = dsp if quality >= 0.8 and supported >= max(15, 0.70 * len(frames)) else ""
         # Retain identical 160 ms context for training, streaming and replay.
         first = round((start - 0.16) * FS)
         last = round((end + 0.16) * FS)
@@ -306,11 +369,12 @@ class Engine:
             if clip is None or len(clip) < 10240:
                 reason = "insufficient context"
             if not reason:
-                guess = predict(self.model, clip)
-                label = guess if guess != "IDLE" else "UNKNOWN"
+                model_vote = predict(self.model, clip)
+                label, source = decision(model_vote, dsp, phase_pair)
         if reason:
             label = "UNKNOWN"
             quality = 0.0
+            source = "Rejected"
         speeds = np.array([f.speed for f in frames if f.speed is not None])
         stats = (
             [float(v) for v in [speeds.mean(), *np.percentile(speeds, [50, 95, 100])]]
@@ -341,6 +405,9 @@ class Engine:
                 len(v) * DT,
                 reason,
                 clip,
+                model_vote,
+                phase_pair,
+                source,
             )
         )
 

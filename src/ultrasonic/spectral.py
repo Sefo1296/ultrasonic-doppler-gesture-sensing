@@ -49,3 +49,15 @@ def interpolate(power):
         np.clip(0.5 * (a - c) / np.minimum(a - 2 * b + c, -1e-10), -0.5, 0.5),
     )
     return OFFSETS[k] + step * 1000 / 512
+
+
+def phase_rate(iq, center):
+    """Difference 16 ms averages to cancel static leakage before lag-one phase."""
+    # Mixing a nonzero stationary offset down prevents drift leaking into the difference.
+    x = iq.reshape(16, 16, 4, 2).mean(1)
+    x *= np.exp(-2j * np.pi * 0.016 * np.arange(16)[:, None, None] * center)
+    delta = np.diff(x, axis=0)
+    lag = (delta[1:] * delta[:-1].conj()).mean(0)
+    power = abs(delta) ** 2
+    coherence = abs(lag) / (0.5 * (power[1:] + power[:-1]).mean(0) + 1e-24)
+    return np.angle(lag) / (2 * np.pi * 0.016), coherence, power.mean(0)

@@ -8,7 +8,7 @@ import numpy as np
 
 from . import FS, LOCAL, ROOT, RUNS
 from .data import dump, records, sha, table
-from .dsp import analyze, direction, outcome, rejection
+from .dsp import analyze, direction, outcome, rejection, decision
 from .features import features
 from .models import available, load, predict_vector
 from .train import provenance, summary
@@ -60,7 +60,9 @@ def compare_models(models, x, go, ev, fr):
         if key not in values:
             values[key] = np.array(list(features(data, schema=b["schema"]).values()))
         label = predict_vector(b, values[key])
-        ret[name] = "UNKNOWN" if label == "IDLE" and b["mode"] == "event" else label
+        ret[name] = (
+            decision(label, ev[0].dsp, ev[0].phase_pair)[0] if b["mode"] == "event" else label
+        )
     return ret
 
 

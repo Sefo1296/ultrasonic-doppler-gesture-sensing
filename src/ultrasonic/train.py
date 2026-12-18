@@ -115,17 +115,26 @@ def train(event=False):
         audio = [a for _, a, _ in samples]
         rejects = {}
         if mode == "event":
-            from .dsp import analyze
+            from .dsp import analyze, outcome, rejection, decision
+
+            clips = {}
 
             for i, x in enumerate(audio):
                 events, trace = analyze(x, cal_seconds=0.40)
                 if len(events) == 1 and events[0].clip is not None and events[0].quality >= 0.05:
                     audio[i] = events[0].clip
+                    e = events[0]
+                    active = [
+                        f
+                        for f in trace
+                        if e.start <= f.t < e.end and f.state in ("ACTIVE", "CANDIDATE")
+                    ]
+                    clips[i] = (e, active)
                 else:
                     rejects[i] = (
                         "MULTIPLE"
                         if len(events) > 1
-                        else ("UNKNOWN" if events or trace[-1].state == "UNKNOWN" else "IDLE")
+                        else ("UNKNOWN" if events else outcome(events, trace))
                     )
                     audio[i] = x[:12000]
             table(
@@ -133,11 +142,16 @@ def train(event=False):
                 [dict(index=i, outcome=rejects.get(i, "event")) for i in range(len(y))],
             )
         for schema in SCHEMAS:
+            rejected = rejects.copy()
+            if mode == "event":
+                for i, (e, active) in clips.items():
+                    if rejection(active, e.quality, SCHEMAS[schema]):
+                        rejected[i] = "UNKNOWN"
             X = np.array([list(features(x, schema=schema).values()) for x in audio])
-            valid = np.array([i for i in range(len(y)) if i not in rejects])
+            valid = np.array([i for i in range(len(y)) if i not in rejected])
             if mode == "event":
                 # Motion gate handles IDLE. Retain stationary negatives as rejection examples.
-                for i in rejects:
+                for i in rejected:
                     if y[i] == "IDLE":
                         X[i] = list(features(samples[i][1][24000:72000], schema=schema).values())
                 valid = np.union1d(valid, np.flatnonzero(y == "IDLE"))
@@ -145,18 +159,18 @@ def train(event=False):
                 raise ValueError("Event training lacks a class")
             for kind, model in estimators().items():
                 name = f"{mode}_{schema}_{kind}"
-                pred = np.array([rejects.get(i, "") for i in range(len(y))], dtype="<U16")
+                pred = np.array([rejected.get(i, "") for i in range(len(y))], dtype="<U16")
                 folds = {}
                 for tr, te in splits:
                     fit = np.intersect1d(tr, valid)
-                    test = [i for i in te if i not in rejects]
+                    test = [i for i in te if i not in rejected]
                     model.fit(X[fit], y[fit])
                     if test:
                         pred[test] = model.predict(X[test])
                         if mode == "event":
                             for i in test:
-                                if pred[i] == "IDLE":
-                                    pred[i] = "UNKNOWN"
+                                e = clips[i][0]
+                                pred[i] = decision(pred[i], e.dsp, e.phase_pair)[0]
                     folds[groups[te[0]]] = summary(y[te], pred[te])
                 result = summary(y, pred)
                 result["folds"] = folds
