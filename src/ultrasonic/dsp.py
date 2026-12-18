@@ -116,13 +116,26 @@ def direction(power):
 
 
 class Engine:
-    def __init__(self, cal_seconds=1.6, mics=(0, 1, 2, 3), model=None, window=256, gate_sample=0):
+    def __init__(
+        self,
+        cal_seconds=1.6,
+        mics=(0, 1, 2, 3),
+        model=None,
+        window=256,
+        gate_sample=0,
+        require_quiet=None,
+    ):
         if window not in (128, 192, 256) or not mics or not set(mics) <= set(range(4)):
             raise ValueError("Unsupported window or mic selection")
         if model and model["mode"] != "event":
             raise ValueError("Use an event model for streaming")
         self.model, self.window, self.gate = model, window, gate_sample
         self.selected = np.isin(np.arange(4), mics)
+        # Uncued streams must settle after calibration. Short legacy clips
+        # and explicitly gated studies have their own onset conventions.
+        self.require_quiet = (
+            (not gate_sample and cal_seconds >= 1.6) if require_quiet is None else require_quiet
+        )
         self.duration = max(12, round(cal_seconds / DT))
         self.count = self.gaps = self.lost = self.rejected = 0
         self.reset(0)
@@ -141,6 +154,7 @@ class Engine:
         self.gap = self.cool = 0
         self.smooth = deque(maxlen=3)
         self.steps = 0
+        self.still_needed = N // 32 if self.require_quiet else 0
 
     def feed(self, x, start=None, discontinuity=False):
         x = normalize(x)
@@ -220,6 +234,8 @@ class Engine:
         valid &= (c > self.base * 0.0005) & (abs(self.center) < 4) & (self.base > 1e-12)
         usable = valid & self.selected[:, None]
         if not usable.any(0).all():
+            if self.require_quiet:
+                self.still_needed = N // 32
             if self.runs:
                 self._close(out, "carrier loss")
             self.smooth.clear()
@@ -321,7 +337,14 @@ class Engine:
             valid,
             phase_pair,
         )
-        if t < self.gate:
+        if self.still_needed:
+            # One full 256 ms analysis window without continuation-level motion.
+            self.still_needed = N // 32 if hit or score >= 6 else self.still_needed - 1
+            self.smooth.clear()
+            frame.state = "SETTLING"
+            frame.speed = None
+            frame.shifts = blank
+        elif t < self.gate:
             frame.state = "PRE-ROLL"
         elif self.cool:
             frame.state = "HOLD"
@@ -426,7 +449,7 @@ def outcome(events, frames):
         return "MULTIPLE"
     if events:
         return events[0].label
-    valid = [f for f in frames if f.state not in ("CALIBRATING", "PRE-ROLL")]
+    valid = [f for f in frames if f.state not in ("CALIBRATING", "SETTLING", "PRE-ROLL")]
     if not valid or sum(f.state == "UNKNOWN" for f in valid) > 0.1 * len(valid):
         return "UNKNOWN"
     return "IDLE"

@@ -15,3 +15,4 @@ captures/
 results/studio/
 results/offline_speed_*/
 models/local/
+dist/

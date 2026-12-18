@@ -67,3 +67,15 @@ def test_weak_continuous_motion_holds_through_shallow_fade():
     assert outcome(ev, fr) == "TOWARD" and ev[0].active_s > 2.7
     # A signal held at the minimum from the start must not open the phase gate.
     assert outcome(*analyze(x + (0.045 / 0.48) * echo)) == "IDLE"
+
+
+def test_uncued_stream_requires_quiet_before_a_decision():
+    # Motion during startup, then a clean pause and a single intentional swipe.
+    x = synth([(1.62, 0.62, 25, 26), (3.2, 0.85, -24, 27)], seconds=5)
+    old, _ = analyze(x, require_quiet=False)
+    ev, fr = analyze(x)
+    assert len(old) == 2
+    assert [e.label for e in ev] == ["RIGHT"]
+    assert all(f.speed is None for f in fr if f.state == "SETTLING")
+    assert any(f.state == "SETTLING" and f.t > 2.15 for f in fr)
+    assert outcome(*analyze(x[: round(FS * 2.2)])) == "UNKNOWN"

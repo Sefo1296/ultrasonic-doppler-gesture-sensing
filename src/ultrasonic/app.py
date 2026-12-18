@@ -1209,7 +1209,7 @@ class Studio(W.QMainWindow):
             if f.state in ("CANDIDATE", "ACTIVE", "HOLD")
             else (
                 "Keep still for calibration"
-                if f.state == "CALIBRATING"
+                if f.state in ("CALIBRATING", "SETTLING")
                 else "4 inputs   /   2 carriers"
             )
         )
@@ -1252,7 +1252,7 @@ class Studio(W.QMainWindow):
         if self.mode == "LIVE":
             self.compare.setText(
                 "Stationary calibration"
-                if f.state == "CALIBRATING"
+                if f.state in ("CALIBRATING", "SETTLING")
                 else (self.log[-1].note if self.log and self.log[-1].note else "No audio recorded")
             )
 
