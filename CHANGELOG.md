@@ -1,5 +1,11 @@
 # Change log
 
+## 1.3 · 19 December 2026 · Slide controls
+
+- Slide commands now wait for a return stroke and eight quiet frames. An explicit center button recovers a missed return. Monitor still logs each event.
+- Start opens slide 1 in manual mode. Exit disarms slide actions. Play and Pause remain available in the mappings.
+- Added device-free tests for late returns, repeated swipes, interrupted holds, replay timing and the live event path. Human testing remains pending.
+
 ## 1.2 · 18 December 2026 · Desktop presentation
 
 - Replaced the navy desktop with cream panels, a terracotta primary action, higher-contrast checkboxes and updated application artwork.

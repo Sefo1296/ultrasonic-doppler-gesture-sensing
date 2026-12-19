@@ -33,6 +33,18 @@ def verify():
             time.sleep(0.005)
         assert w.worker is None, "Replay timeout"
         assert [e.label for e in w.events] == ["LEFT", "RIGHT", "TOWARD", "AWAY"], w.note.text()
+        # Real classified synthetic events, including the return stroke.
+        left, right = w.events[:2]
+        w.arm.setChecked(True)
+        w.dispatch(right)
+        assert w.slide == 1
+        w.dispatch(left)
+        assert w.slide == 1
+        for _ in range(8):
+            w.slide_frame(next(frame for frame in w.frames if frame.state == "IDLE"))
+        w.dispatch(right)
+        assert w.slide == 2
+        w.arm.setChecked(False)
         w.seek(len(w.frames) - 1)
         review = Review(w.events, w.frames, w.info, w)
         review.inspect(1)
@@ -51,6 +63,7 @@ def verify():
             prediction=w.info["prediction"],
             pages=5,
             review=True,
+            swipe_return=True,
             score=True,
             audio=False,
         )

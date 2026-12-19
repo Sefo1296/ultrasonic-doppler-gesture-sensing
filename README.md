@@ -1,6 +1,6 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**Doppler Studio v1.2** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**Doppler Studio v1.3** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
 **[Main report v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf)** · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
 
@@ -8,11 +8,11 @@
 
 ![Doppler Studio home and gesture workspace](docs/screens/v1.2/welcome.png)
 
-The cream desktop uses a solid green trace for the left carrier, dashed terracotta for the right and plum for speed. The v1.2 interface keeps the **v1.1 signal engine, model files and results paths** unchanged. A public checkout starts in signal-only mode. The private Windows build also includes the fitted classifiers.
+The cream desktop uses a solid green trace for the left carrier, dashed terracotta for the right and plum for speed. The v1.3 interface keeps the **v1.1 signal engine, model files and results paths** unchanged. A public checkout starts in signal-only mode. The private Windows build also includes the fitted classifiers.
 
 ## Run on this laptop
 
-The local Windows build opens directly from `dist\v1.2\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+The local Windows build opens directly from `dist\v1.3\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
 
 From the repository root in PowerShell, use the command below after [setup](#clean-setup-and-cli). Both launchers start with audio off.
 
@@ -22,7 +22,21 @@ From the repository root in PowerShell, use the command below after [setup](#cle
 
 1. Select **Synthetic replay** to see four generated gestures. Use the timeline to inspect a frame. **Open WAV** accepts four-channel signed PCM or float WAV at 48 kHz, up to 128 MiB. Open a trial from a session folder to compare expected and original results when its CSV is present. **Export** saves a new folder with the trial, event summaries, frame traces and current screen. The export includes the full analysis even while the playhead is paused.
 2. For a recorded example, choose the November 20 V4 trial beginning with `13_RIGHT`. The default event model uses microphones 2 and 3. The mic selector controls the signal gate and speed estimate. A trained classifier keeps its own fixed channel mapping. Select **Signal only** for a pure DSP comparison.
-3. **Validation** shows actual matrices and errors from local runs. The slide demo previews actions. Arm it explicitly to act within these slides. LEFT and RIGHT navigate, TOWARD starts autoplay and AWAY pauses. Mappings are editable. Esc stops audio and disarms actions. No keystrokes are sent to other applications.
+3. **Validation** shows actual matrices and errors from local runs. The slide demo previews actions. Arm it explicitly to act within these slides. LEFT and RIGHT navigate, TOWARD starts manual presentation on slide 1 and AWAY disarms the demo. Mappings are editable. Esc stops audio and disarms actions. No keystrokes are sent to other applications.
+
+### Slide demo · one command per round trip
+
+Enable actions inside the demo, start live in Monitor and wait for IDLE. Switch to Slide demo. The slide prompt is separate from the live detector state.
+
+1. At **READY**, swipe right from the middle toward the right speaker. Stop briefly for the slide to advance.
+2. At **RETURN TO CENTER**, move back along the same path. The return appears in the event log but cannot turn the slide back.
+3. At **HOLD STILL**, pause at center until **READY**, then swipe right again. From slide 1 the sequence is 2, 2, 3. The same rule works in reverse.
+
+![Returning after a right swipe in the silent demo](docs/screens/slide-return.png)
+
+The app infers a return from the opposite direction in either the final label or the signal direction. It then requires eight consecutive quiet frames (256 ms). Waiting at the edge alone does not release the lock. The laptop cannot locate your palm. If it misses a return or combines both strokes, return to center, hold still and select **I’m centered**. To deliberately reverse direction, first finish the return and wait for READY.
+
+TOWARD resets the presentation to slide 1 without autoplay. Its AWAY return is ignored. A separate AWAY command when ready exits gesture control but leaves the audio stream running. Esc closes audio and disarms gestures. Play and Pause remain optional assignments. The return rule applies to physical directions even after remapping. It never changes the model votes or the validation scores.
 
 ### Automatic recognition
 

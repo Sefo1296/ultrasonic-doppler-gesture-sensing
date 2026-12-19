@@ -18,6 +18,7 @@ from . import CLASSES, ROOT, RUNS, audio, collect, models, replay
 from .data import dump
 from .dsp import Engine
 from .review import Review
+from .slides import ReturnGate
 from .spectral import DT
 from .theme import CLAY, PAPER, PINE, PLUM, STYLE, WARNING, palette, plot_axes
 from .widgets import (
@@ -62,7 +63,7 @@ class Worker(C.QThread):
 class Studio(W.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Doppler Studio   •   1.2   /   Acoustic gesture sensing")
+        self.setWindowTitle("Doppler Studio   •   1.3   /   Acoustic gesture sensing")
         self.setPalette(palette(self.palette()))
         self.setStyleSheet(STYLE)
         self.setWindowIcon(studio_icon())
@@ -75,7 +76,7 @@ class Studio(W.QMainWindow):
         self.live_frames = deque(maxlen=320)
         self.trace = deque(maxlen=round(1200 / DT))
         self.log = deque(maxlen=1000)
-        self.last_action = -10
+        self.return_gate = ReturnGate()
         self.live_start_pending = False
         self.slide = 0
         self.play = False
@@ -807,9 +808,9 @@ class Studio(W.QMainWindow):
         self.arm = W.QCheckBox("Enable actions inside this demo")
         self.actions = {}
         controls = box()
-        for k, action in enumerate(["Previous", "Next", "Play", "Pause"]):
+        for k, action in enumerate(["Previous", "Next", "Start", "Exit"]):
             combo = W.QComboBox()
-            combo.addItems(["Previous", "Next", "Play", "Pause", "None"])
+            combo.addItems(["Previous", "Next", "Start", "Exit", "Play", "Pause", "None"])
             combo.setCurrentText(action)
             self.actions[CLASSES[k]] = combo
             controls.addWidget(label(CLASSES[k], "muted"))
@@ -819,6 +820,10 @@ class Studio(W.QMainWindow):
         self.copy = label("", "heading")
         self.copy.setWordWrap(True)
         self.feedback = label("Dry run. No keyboard or external actions.", "muted")
+        self.slide_prompt = label("PREVIEW", "cue")
+        self.center_btn = button("I’m centered", self.centered)
+        self.center_btn.setEnabled(False)
+        self.center_btn.setToolTip("Use only after returning to center if the return was missed.")
         self.slide_timer = C.QTimer(self)
         self.slide_timer.timeout.connect(self.advance_slide)
         self.arm.toggled.connect(self.disarm_slides)
@@ -827,9 +832,9 @@ class Studio(W.QMainWindow):
             label("Touchless slides", "heading"),
             card(controls, self.arm),
             card(None, self.slide_no, self.title, self.copy, None),
-            card(self.feedback),
+            card(box(self.slide_prompt, None, self.center_btn), self.feedback),
             label(
-                "Start a stream or replay in Monitor. Contrast gate 0.20   •   Cooldown 0.8 s   •   Esc disarms and stops",
+                "Start live or replay in Monitor. Swipe once, return to center and hold until READY. Esc stops audio and actions.",
                 "muted",
             ),
             vertical=True,
@@ -840,12 +845,21 @@ class Studio(W.QMainWindow):
             self.slide = (self.slide + 1) % 4
             self.show_slide()
 
+    def centered(self):
+        self.return_gate.reset()
+        self.center_btn.setEnabled(False)
+        self.slide_prompt.setText("READY" if self.arm.isChecked() else "PREVIEW")
+        self.feedback.setText(
+            "One gesture per command. Return along the same path after each action."
+            if self.arm.isChecked() else "Dry run. No keyboard or external actions."
+        )
+
     def disarm_slides(self, armed):
+        self.centered()
         if not armed:
             self.slide_timer.stop()
             self.play = False
             self.show_slide()
-            self.feedback.setText("Dry run. No keyboard or external actions.")
 
     def show_slide(self):
         slides = [
@@ -867,30 +881,51 @@ class Studio(W.QMainWindow):
             ),
         ]
         self.slide_no.setText(
-            f"0{self.slide + 1}    /    04      •      " + ("PLAYING" if self.play else "PAUSED")
+            f"0{self.slide + 1}    /    04      •      " + ("AUTOPLAY" if self.play else "MANUAL")
         )
         self.title.setText(slides[self.slide][0])
         self.copy.setText(slides[self.slide][1])
 
+    def slide_frame(self, frame):
+        if self.return_gate.observe(frame.state):
+            self.centered()
+            self.feedback.setText("Return ignored. Swipe again in either direction.")
+
     def dispatch(self, e):
+        if self.return_gate.consume(e):
+            if self.return_gate.returned:
+                self.slide_prompt.setText("HOLD STILL")
+                self.feedback.setText("Return ignored. Hold at center until READY.")
+            else:
+                self.feedback.setText("Still locked. If already at center, select I’m centered.")
+            return
         if e.label not in self.actions or e.quality < 0.2 or e.reason:
             self.feedback.setText(f"{e.label}    •    No action, low contrast or incomplete event")
             return
         action = self.actions[e.label].currentText()
-        now = time.monotonic()
-        if not self.arm.isChecked() or now - self.last_action < 0.8:
+        if not self.arm.isChecked() or action == "None":
             self.feedback.setText(f"Preview    /    {e.label} → {action}")
             return
-        self.last_action = now
-        self.slide = (self.slide + {"Previous": -1, "Next": 1}.get(action, 0)) % 4
-        if action in ("Play", "Pause"):
-            self.play = action == "Play"
-        if self.play and not self.slide_timer.isActive():
+        if action == "Exit":
+            self.arm.setChecked(False)
+            self.feedback.setText("Presentation ended. Actions off. Esc stops the audio stream.")
+            return
+        if action == "Start":
+            self.slide = 0
+        else:
+            self.slide = (self.slide + {"Previous": -1, "Next": 1}.get(action, 0)) % 4
+        self.play = action == "Play"
+        if self.play:
             self.slide_timer.start(4500)
-        elif not self.play:
+        else:
             self.slide_timer.stop()
         self.show_slide()
-        self.feedback.setText(f"{e.label} → {action}    •    Local demo only")
+        self.return_gate.lock(e.label)
+        self.slide_prompt.setText("RETURN TO CENTER")
+        self.center_btn.setEnabled(True)
+        self.feedback.setText(
+            f"{e.label} → {action}    •    Move back ({self.return_gate.expected}), then hold still."
+        )
 
     def busy(self):
         return self.worker is not None and self.worker.isRunning()
@@ -982,6 +1017,7 @@ class Studio(W.QMainWindow):
         self.live_frames.append(f)
         if f.state == "UNKNOWN":
             self.arm.setChecked(False)
+        self.slide_frame(f)
         self.draw(f, list(self.live_frames))
         for e in events:
             self.add_event(e)
@@ -1060,6 +1096,7 @@ class Studio(W.QMainWindow):
         self.quality.clearContents()
 
     def clear(self):
+        self.centered()
         self.clear_reading()
         self.frames, self.events, self.info = [], [], {}
         self.pause.setEnabled(False)
@@ -1148,18 +1185,24 @@ class Studio(W.QMainWindow):
         due = round((time.monotonic() - self.origin) / DT) - 1
         if self.timer.isActive() and due <= self.idx:
             return
+        first = self.idx + 1
         self.idx = min(max(self.idx + 1, due), len(self.frames) - 1)
         self.timeline.setValue(self.idx)
         f = self.frames[self.idx]
         self.draw(f, self.frames[max(0, self.idx - 320) : self.idx + 1])
         ended = self.idx == len(self.frames) - 1
-        while self.next_event < len(self.events) and (
-            ended or self.events[self.next_event].decision <= f.t + 0.128
-        ):
-            e = self.events[self.next_event]
-            self.add_event(e)
-            self.dispatch(e)
-            self.next_event += 1
+        # Advance the return gate on audio frames, including skipped repaints.
+        for index in range(first, self.idx + 1):
+            frame = self.frames[index]
+            self.slide_frame(frame)
+            while self.next_event < len(self.events) and (
+                (ended and index == self.idx)
+                or self.events[self.next_event].decision <= frame.t + 0.128
+            ):
+                e = self.events[self.next_event]
+                self.add_event(e)
+                self.dispatch(e)
+                self.next_event += 1
         if ended:
             self.timer.stop()
             self.pause.setText("Replay")
@@ -1182,6 +1225,7 @@ class Studio(W.QMainWindow):
             return
         self.timer.stop()
         self.pause.setText("Resume")
+        self.centered()
         self.idx = index
         self.timeline.setValue(index)
         self.clock.setText(f"{self.frames[index].t:.2f} s")
