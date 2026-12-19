@@ -1,5 +1,12 @@
 # Change log
 
+## 1.5 · 19 December 2026 · Guided readings, display settings and Windows download
+
+- Guided study displays the latest detection, mean and peak radial speed, active time and signed radial displacement. The 50-trial protocol reveals the result after the decision. Previous saved attempts can be inspected without replaying the WAV.
+- Validation opens a saved study folder and scores accepted decisions. The signal-only edition has a local scoring page without private benchmarks.
+- Settings offers Cream, Sage and Graphite, a plot grid toggle and animation preferences. Display choices are saved separately from audio consent.
+- Added a signal-only Windows build and verification for the public download. The full local suite passed 68 tests. A clean checkout passed 64 and skipped four requiring private corpora or models. No new human accuracy study or model training was performed.
+
 ## 1.4 · 19 December 2026 · Slide controls and event review
 
 - Paired each gesture label with its menu and made the demo switch keyboard accessible. Four diagrams explain the slide content. A hold bar displays the return gate’s existing eight-frame count.

@@ -6,7 +6,7 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
-from .theme import CLAY, INK, MUTED, PAPER, PINE
+from .theme import CLAY, PAPER, colors
 
 ARROWS = {"LEFT": "←", "RIGHT": "→", "TOWARD": "↑", "AWAY": "↓", "IDLE": "○", "UNKNOWN": "?"}
 
@@ -49,9 +49,8 @@ def card(*items):
 
 
 def carrier_key():
-    left, right = label("━━  18.5 kHz"), label("┅┅  19.0 kHz")
-    for widget, color in [(left, PINE), (right, CLAY)]:
-        widget.setStyleSheet(f"color:{color};font-weight:600;font-size:13px;")
+    left = label("━━  18.5 kHz", "leftKey")
+    right = label("┅┅  19.0 kHz", "rightKey")
     return box(left, right, space=16)
 
 
@@ -71,7 +70,8 @@ def fill(w, i, values, color=False):
         item = W.QTableWidgetItem(str(v))
         item.setTextAlignment(C.Qt.AlignCenter)
         if color and j == i + 1:
-            item.setBackground(G.QColor("#d7e9d8"))
+            item.setBackground(G.QColor(colors(w).success))
+            item.setForeground(G.QColor(colors(w).ink))
         w.setItem(i, j, item)
 
 
@@ -84,21 +84,21 @@ class Schematic(W.QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(380, 210)
+        self.setMinimumSize(380, 190)
 
     def paintEvent(self, event):
         p = G.QPainter(self)
         p.setRenderHint(G.QPainter.Antialiasing)
         w, h = self.width(), self.height()
-        p.setPen(G.QPen(G.QColor("#99876c"), 2))
-        p.setBrush(G.QColor("#eee3cd"))
+        p.setPen(G.QPen(G.QColor(colors(self).grid), 2))
+        p.setBrush(G.QColor(colors(self).soft))
         tier = self.trial.get("tier") if self.trial else ""
         edge = tier == "EDGE"
         height = tier == "VERTICAL"
         pad = round(w * 0.24) if edge else 15
         top = h - 52 if height else (round(h / 2) - 24 if edge else 10)
         p.drawRoundedRect(pad, top, w - 2 * pad, 44, 8, 8)
-        p.setPen(G.QColor(INK))
+        p.setPen(G.QColor(colors(self).ink))
         for x, t in zip(
             ([0.31, 0.5, 0.69] if edge else [0.22, 0.5, 0.78]),
             (["L", "Laptop", "R"] if edge else ["Left speaker", "Laptop", "Right speaker"]),
@@ -140,13 +140,13 @@ class Schematic(W.QWidget):
             p.drawEllipse(pos(k), 5, 5)
         if self.trial:
             a, b = [pos(self.trial[k]) for k in ("origin", "destination")]
-            p.setPen(G.QPen(G.QColor(CLAY), 4))
+            p.setPen(G.QPen(G.QColor(colors(self).right), 4))
             p.drawLine(a, b)
             if a != b:
                 d = (b - a) / C.QLineF(a, b).length()
                 for sign in (-1, 1):
                     p.drawLine(b, b - 16 * d + sign * 9 * C.QPointF(-d.y(), d.x()))
-            p.setBrush(G.QColor(PAPER))
+            p.setBrush(G.QColor(colors(self).paper))
             p.drawEllipse(a, 9, 9)
             if edge:
                 p.drawText(C.QRectF(a.x() - 26, a.y() - 36, 52, 22), C.Qt.AlignCenter, "Start")
@@ -191,25 +191,25 @@ class WorkspaceMap(W.QWidget):
         p.setPen(C.Qt.NoPen)
         for i in range(7, 451, 14):
             for j in range(8, 238, 14):
-                p.setBrush(G.QColor("#e4d9c3"))
+                p.setBrush(G.QColor(colors(self).edge))
                 p.drawEllipse(C.QPointF(i, j), 1, 1)
-        p.setPen(G.QPen(G.QColor("#9d8f77"), 1.5))
-        p.setBrush(G.QColor("#e4d9c4"))
+        p.setPen(G.QPen(G.QColor(colors(self).grid), 1.5))
+        p.setBrush(G.QColor(colors(self).edge))
         p.drawRoundedRect(68, 25, 314, 93, 10, 10)
-        p.setBrush(G.QColor("#f9f4e9"))
+        p.setBrush(G.QColor(colors(self).soft))
         p.drawRoundedRect(75, 32, 300, 78, 6, 6)
         for i in range(4):
             p.setBrush(G.QColor("#776952"))
             p.drawEllipse(C.QPointF(204 + i * 14, 40), 1.4, 1.4)
-        p.setBrush(G.QColor("#eaddc5"))
+        p.setBrush(G.QColor(colors(self).edge))
         p.drawRoundedRect(59, 116, 332, 57, 8, 8)
         p.setPen(C.Qt.NoPen)
-        p.setBrush(G.QColor("#aa997e"))
+        p.setBrush(G.QColor(colors(self).grid))
         for i in range(14):
             for j in range(3):
                 p.drawRoundedRect(124 + i * 14, 124 + j * 10, 11, 7, 1.5, 1.5)
         p.drawRoundedRect(188, 156, 74, 11, 3, 3)
-        for x, color, txt in [(93, PINE, "18.5 kHz"), (357, CLAY, "19.0 kHz")]:
+        for x, color, txt in [(93, colors(self).left, "18.5 kHz"), (357, colors(self).right, "19.0 kHz")]:
             for r in [68, 48, 30, 16, 5]:
                 tint = G.QColor(color)
                 tint.setAlpha(255 if r == 5 else 18)
@@ -219,12 +219,12 @@ class WorkspaceMap(W.QWidget):
                 p.drawEllipse(C.QPointF(x, 145), r, r)
             p.setPen(G.QColor(color))
             p.drawText(C.QRectF((123 if x < 225 else 327) - 42, 51, 84, 24), C.Qt.AlignCenter, txt)
-        p.setPen(G.QPen(G.QColor(INK), 2, C.Qt.SolidLine, C.Qt.RoundCap))
+        p.setPen(G.QPen(G.QColor(colors(self).ink), 2, C.Qt.SolidLine, C.Qt.RoundCap))
         p.drawLine(108, 208, 342, 208)
         for sign, x in [(1, 108), (-1, 342)]:
             for dy in [-6, 6]:
                 p.drawLine(x, 208, x + sign * 9, 208 + dy)
-        p.setPen(G.QColor(MUTED))
+        p.setPen(G.QColor(colors(self).muted))
         p.drawText(C.QRectF(85, 214, 280, 26), C.Qt.AlignCenter, "Horizontal swipe area")
         p.end()
 
@@ -251,17 +251,16 @@ class SlideDiagram(W.QWidget):
             p.translate(-200, -100)
             for x in range(8, 400, 16):
                 for y in range(4, 200, 16):
-                    p.setPen(G.QColor("#e5dac7"))
+                    p.setPen(G.QColor(colors(self).edge))
                     p.drawPoint(x, y)
             (self.paths, self.shifts, self.round_trip)[self.index - 1](p)
 
-    @staticmethod
-    def caption(p, x, y, text, ink=INK):
-        p.setPen(G.QColor(ink))
+    def caption(self, p, x, y, text, ink=None):
+        p.setPen(G.QColor(ink or colors(self).ink))
         p.drawText(C.QRectF(x - 90, y - 12, 180, 24), C.Qt.AlignCenter, text)
 
     def paths(self, p):
-        for i, (name, color) in enumerate((("18.5 kHz", PINE), ("19.0 kHz", CLAY))):
+        for i, (name, color) in enumerate((("18.5 kHz", colors(self).left), ("19.0 kHz", colors(self).right))):
             y = 56 + i * 88
             for j in range(4):
                 end = 28 + j * 48
@@ -276,14 +275,14 @@ class SlideDiagram(W.QWidget):
             self.caption(p, 56, y, name, color)
         for j in range(4):
             y = 28 + j * 48
-            p.setBrush(G.QColor(PAPER))
-            p.setPen(G.QPen(G.QColor(INK), 2))
+            p.setBrush(G.QColor(colors(self).paper))
+            p.setPen(G.QPen(G.QColor(colors(self).ink), 2))
             p.drawEllipse(C.QPointF(293, y), 6, 6)
             self.caption(p, 342, y, f"Mic {j}")
 
     def shifts(self, p):
         for i, (name, color, cycles) in enumerate(
-            (("Shortening path", PINE, 7), ("Lengthening path", CLAY, 4))
+            (("Shortening path", colors(self).left, 7), ("Lengthening path", colors(self).right, 4))
         ):
             y = 50 + i * 83
             self.caption(p, 83, y, name, color)
@@ -292,12 +291,12 @@ class SlideDiagram(W.QWidget):
                 path.lineTo(165 + x, y - 21 * sin(2 * pi * cycles * x / 210))
             p.setPen(G.QPen(G.QColor(color), 2.1))
             p.drawPath(path)
-        self.caption(p, 200, 181, "Illustration, not to scale", MUTED)
+        self.caption(p, 200, 181, "Illustration, not to scale", colors(self).muted)
 
     def round_trip(self, p):
         for y, start, end, color, title in (
-            (53, 70, 330, PINE, "1    Swipe right"),
-            (114, 330, 70, CLAY, "2    Return to center"),
+            (53, 70, 330, colors(self).left, "1    Swipe right"),
+            (114, 330, 70, colors(self).right, "2    Return to center"),
         ):
             self.caption(p, 200, y - 20, title, color)
             p.setPen(G.QPen(G.QColor(color), 2.5, C.Qt.SolidLine, C.Qt.RoundCap))
@@ -307,6 +306,6 @@ class SlideDiagram(W.QWidget):
             for dy in (-7, 7):
                 p.drawLine(end, y, end + (11 if start > end else -11), y + dy)
         p.setPen(C.Qt.NoPen)
-        p.setBrush(G.QColor("#dfead9"))
+        p.setBrush(G.QColor(colors(self).success))
         p.drawRoundedRect(91, 145, 218, 36, 17, 17)
-        self.caption(p, 200, 163, "3    Hold until READY", PINE)
+        self.caption(p, 200, 163, "3    Hold until READY", colors(self).left)

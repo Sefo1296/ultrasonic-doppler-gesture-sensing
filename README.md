@@ -1,20 +1,28 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**Doppler Studio v1.4** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**[Download Doppler Studio 1.5 for Windows x64](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/download/v1.5.0/Doppler-Studio-Signal-Windows-x64-v1.5.zip)** · [Release notes and SHA-256 checksum](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/tag/v1.5.0)
+
+Extract the whole ZIP to a writable folder, then open **Doppler Studio.exe**. No Python installation is required. Choose **Play silent demo** for a device-free first run. An illustrated offline guide is included. The public edition uses signal processing and includes no trained models, recordings, benchmark outputs or personal settings.
+
+**Doppler Studio v1.5** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
 **[Main report v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf)** · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
 
 [Recognition results (engine 1.1)](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
-![Doppler Studio home and gesture workspace](docs/screens/v1.4/welcome.png)
+![Doppler Studio home and gesture workspace](docs/screens/v1.5/welcome.png)
 
-The cream desktop uses a solid green trace for the left carrier, dashed terracotta for the right and plum for speed. The v1.4 interface keeps the **v1.1 signal engine, model files and results paths** unchanged. A public checkout starts in signal-only mode. The private Windows build also includes the fitted classifiers.
+## Display settings
 
-**Devices → Interface animations** controls tab, switch, search and loading animations for the current session. Studio starts with the system motion preference. Gesture recognition and the hold indicator work in either setting. Loading placeholders disappear when the analysis worker returns. The moving bar on the button indicates activity without estimating a completion percentage.
+Open **Settings** or press **Ctrl+,**. Choose Cream, Sage or Graphite, toggle the chart grid, and adjust interface animations. Changes apply immediately and persist in `.local/display.json`. **Restore display defaults** selects Cream, shows the grid and follows the system motion setting. Microphone consent stays separate.
 
-## Run on this laptop
+![Display settings with three themes](docs/screens/v1.5/settings.png)
 
-The local Windows build opens directly from `dist\v1.4\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+[Graphite monitor](docs/screens/v1.5/graphite.png) · [Sage study view](docs/screens/v1.5/sage.png)
+
+## Run from source or a private research build
+
+The private build includes locally fitted classifiers and uses the **v1.1 signal engine, model files and results paths**. It opens directly from `dist\v1.5\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
 
 From the repository root in PowerShell, use the command below after [setup](#clean-setup-and-cli). Both launchers start with audio off.
 
@@ -23,8 +31,8 @@ From the repository root in PowerShell, use the command below after [setup](#cle
 ```
 
 1. Select **Synthetic replay** to see four generated gestures. Use the timeline to inspect a frame. **Open WAV** accepts four-channel signed PCM or float WAV at 48 kHz, up to 128 MiB. Open a trial from a session folder to compare expected and original results when its CSV is present. **Export** saves a new folder with the trial, event summaries, frame traces and current screen. The export includes the full analysis even while the playhead is paused.
-2. For a recorded example, choose the November 20 V4 trial beginning with `13_RIGHT`. The default event model uses microphones 2 and 3. The mic selector controls the signal gate and speed estimate. A trained classifier keeps its own fixed channel mapping. Select **Signal only** for a pure DSP comparison.
-3. **Validation** shows actual matrices and errors from local runs. The slide demo previews actions. Arm it explicitly to act within these slides. LEFT and RIGHT navigate, TOWARD starts manual presentation on slide 1 and AWAY disarms the demo. Mappings are editable. Esc stops audio and disarms actions. No keystrokes are sent to other applications.
+2. In the private research setup, a recorded example is the November 20 V4 trial beginning with `13_RIGHT`. The default event model uses microphones 2 and 3. The mic selector controls the signal gate and speed estimate. A trained classifier keeps its own fixed channel mapping. Select **Signal only** for a pure DSP comparison.
+3. **Validation → Open study folder** scores your saved sessions. The private edition also shows benchmark matrices and errors from local runs. The slide demo previews actions. Arm it explicitly to act within these slides. LEFT and RIGHT navigate, TOWARD starts manual presentation on slide 1 and AWAY disarms the demo. Mappings are editable. Esc stops audio and disarms actions. No keystrokes are sent to other applications.
 
 ### Slide demo · one command per round trip
 
@@ -34,7 +42,7 @@ Start live in Monitor and wait for IDLE. Open **Slide demo**. Each direction sit
 2. At **RETURN TO CENTER**, move back along the same path. The return appears in the event log but cannot turn the slide back.
 3. At **HOLD STILL**, pause at center while the green bar fills. Moving again restarts the count. Wait for **READY**, then swipe right again. From slide 1 the sequence is 2, 2, 3. The same rule works in reverse.
 
-![Returning after a right swipe in the silent demo](docs/screens/v1.4/slides.png)
+![Returning after a right swipe in the silent demo](docs/screens/v1.5/slides.png)
 
 The app infers a return from the opposite direction in either the final label or the signal direction. It then requires eight consecutive quiet frames (256 ms). Waiting at the edge alone does not release the lock. The laptop cannot locate your palm. If it misses a return or combines both strokes, return to center, hold still and select **I’m centered**. To deliberately reverse direction, first finish the return and wait for READY.
 
@@ -42,15 +50,31 @@ TOWARD resets the presentation to slide 1 without autoplay. Its AWAY return is i
 
 ### Automatic recognition
 
-Leave **Random Forest / 2+3 · event** and **All inputs** selected. Four synchronized inputs feed the motion detector and speed estimate. The trained forest classifies completed motion using microphones 2 and 3. Strong sustained phase evidence can take precedence below the model’s frequency band. Keep horizontal swipes between the two speakers. A lateral swipe past an edge can look like a depth change on both tones. The app cannot localize an untracked hand.
+In the public edition, select **Signal only / DSP** and **All inputs**. This uses the signal detector to identify movement without a fitted model. In a private installation with models, choose **Random Forest / 2+3 · event** to enable the classifier. Four synchronized inputs feed the motion detector and speed estimate. The trained forest classifies completed motion using microphones 2 and 3. Strong sustained phase evidence can take precedence below the model’s frequency band. Keep horizontal swipes between the two speakers. A lateral swipe past an edge can look like a depth change on both tones. The app cannot localize an untracked hand.
 
-![Native event monitor](docs/screens/v1.4/monitor.png)
+![Native event monitor](docs/screens/v1.5/monitor.png)
 
 After **Stop**, choose **Review** or double-click an event to inspect its model vote, signal decision, signed shifts and speed. Press **Ctrl+F** or choose **Search** in Review. Try `right` across the result, model vote, decision and DSP columns, or `#02` for a specific event. Combine terms to narrow the list. Esc closes search and restores all rows. Filtering leaves the export intact.
 
-![Searching the synthetic event log for right](docs/screens/v1.4/review.png)
+![Searching the synthetic event log for right](docs/screens/v1.5/review.png)
 
 **Export** before starting another run. Live review retains the last 1,000 event summaries and up to 20 minutes of derived frames in memory. Export writes CSVs and a monitor image under `results/studio/v1.1/exports`. Live mode never saves a WAV. Guided study does.
+
+## Guided study readings
+
+The prompt shows the **target**. The results strip shows the **detected** gesture, mean and peak radial speed in m/s, active seconds and signed radial displacement in cm. Positive displacement indicates a shortening acoustic path. These estimates describe a projection of hand motion. A dash indicates an unavailable estimate, for example after several events or an audio interruption.
+
+| Study | When values appear |
+| --- | --- |
+| 5-trial smoke test | After STOP and analysis |
+| 8-trial edge and slow-motion checks | After STOP and analysis |
+| 50-trial balanced study | After saving Accept, Repeat or Skip to protect the decision from prediction bias |
+
+Accept correctly performed movements even if misclassified. Repeat only execution errors. Leave the optional external measurements empty unless you measured distance and time independently. Never copy a target or a Studio estimate into those fields.
+
+**Attempt history** lists saved attempts, including repeats and skips. With no session active, select the folder containing `attempts.csv` from an older installation. Peak speed and duration require the associated per-attempt JSON file. **Validation → Open study folder** scores the original accepted predictions without retraining. It writes local reports under `results/studio/v1.1`. Guided study never retrains a model automatically.
+
+![Guided study with separate target and result fields](docs/screens/v1.5/guided.png)
 
 ## First physical check
 

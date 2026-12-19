@@ -16,6 +16,7 @@ from PySide6 import QtWidgets as W
 
 from . import CLASSES, ROOT, RUNS, audio, collect, models, replay
 from .data import dump
+from .display import DisplaySettings
 from .dsp import Engine
 from .interactions import (
     ActionSwitch,
@@ -24,10 +25,11 @@ from .interactions import (
     loading_panel,
     motion_setting,
 )
+from .readings import AttemptHistory, TrialReadings, history
 from .review import Review
 from .slides import QUIET_FRAMES, ReturnGate
 from .spectral import DT
-from .theme import CLAY, PAPER, PINE, PLUM, STYLE, WARNING, palette, plot_axes
+from .theme import palette, plot_axes, stylesheet
 from .widgets import (
     ARROWS,
     Schematic,
@@ -45,8 +47,9 @@ from .widgets import (
 )
 
 PROFILE = ROOT / ".local/devices.json"
+DISPLAY = ROOT / ".local/display.json"
 DEFAULT = "event_weak68_RF"
-SOURCES = ["Monitor", "Devices", "Guided study", "Validation", "Slide demo"]
+SOURCES = ["Monitor", "Devices", "Guided study", "Validation", "Slide demo", "Settings"]
 
 
 class Worker(C.QThread):
@@ -71,9 +74,13 @@ class Worker(C.QThread):
 class Studio(W.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Doppler Studio   •   1.4   /   Acoustic gesture sensing")
-        self.setPalette(palette(self.palette()))
-        self.setStyleSheet(STYLE)
+        self.setWindowTitle("Doppler Studio   •   1.5   /   Acoustic gesture sensing")
+        self.motion = motion_setting()
+        self.display = DisplaySettings(DISPLAY, self.motion)
+        self.colors = self.display.scheme
+        self.grid_visible = self.display.grid.isChecked()
+        self.setPalette(palette(self.palette(), self.colors))
+        self.setStyleSheet(stylesheet(self.colors))
         self.setWindowIcon(studio_icon())
         self.resize(1220, 825)
         self.worker = None
@@ -95,7 +102,6 @@ class Studio(W.QMainWindow):
         self.note = label("No device open   •   Live recording off", "muted")
         self.note.setWordWrap(True)
         self.emergency = button("■   Stop   Esc", self.stop, "stop")
-        self.motion = motion_setting()
         self.nav = W.QButtonGroup(self)
         self.pages = W.QStackedWidget()
         logo = label()
@@ -111,7 +117,7 @@ class Studio(W.QMainWindow):
         header.addStretch()
         header.addWidget(self.status)
         header.addWidget(self.emergency)
-        for factory in (self.monitor, self.devices, self.guided, self.validation, self.slides):
+        for factory in (self.monitor, self.devices, self.guided, self.validation, self.slides, self.settings_page):
             page = W.QWidget()
             layout = factory()
             layout.setContentsMargins(0, 5, 0, 0)
@@ -131,9 +137,35 @@ class Studio(W.QMainWindow):
         root.setLayout(layout)
         self.escape = G.QShortcut(G.QKeySequence("Escape"), self)
         self.escape.activated.connect(self.stop)
+        self.display.changed.connect(self.apply_display)
+        self.open_settings = G.QShortcut(G.QKeySequence("Ctrl+,"), self)
+        self.open_settings.activated.connect(self.nav.button(5).click)
         self.populate()
         self.refresh_metrics()
         self.clear_reading()
+
+    def settings_page(self):
+        return box(self.display, vertical=True)
+
+    def apply_display(self):
+        c = self.colors = self.display.scheme
+        self.grid_visible = self.display.grid.isChecked()
+        self.setPalette(palette(W.QApplication.palette(), c))
+        self.setStyleSheet(stylesheet(c))
+        for plot, unit in ((self.frequency, "Hz"), (self.velocity, "m/s")):
+            plot_axes(plot, unit, c=c)
+            plot.showGrid(x=self.grid_visible, y=self.grid_visible, alpha=0.17)
+        self.lcurve.setPen(pg.mkPen(c.left, width=2.4))
+        self.rcurve.setPen(pg.mkPen(c.right, width=2.2, style=C.Qt.DashLine))
+        self.vcurve.setPen(pg.mkPen(c.speed, width=2.4))
+        for row in range(self.history.rowCount()):
+            item = self.history.item(row, 1)
+            item.setForeground(G.QColor(c.warning if item.text() == "UNKNOWN" else c.left))
+        self.result.setStyleSheet(f"color:{c.warning}" if "UNKNOWN" in self.result.text() else "")
+        self.show_metrics()
+        self.show_slide()
+        self.tabs.snap()
+        self.update()
 
     def monitor(self):
         self.model = W.QComboBox()
@@ -203,9 +235,9 @@ class Studio(W.QMainWindow):
             top.setStretch(i, s)
         self.frequency = self.plot("Hz")
         self.velocity = self.plot("m/s")
-        self.lcurve = self.frequency.plot(pen=pg.mkPen(PINE, width=2.4), connect="finite")
-        self.rcurve = self.frequency.plot(pen=pg.mkPen(CLAY, width=2.2, style=C.Qt.DashLine), connect="finite")
-        self.vcurve = self.velocity.plot(pen=pg.mkPen(PLUM, width=2.4), connect="finite")
+        self.lcurve = self.frequency.plot(pen=pg.mkPen(self.colors.left, width=2.4), connect="finite")
+        self.rcurve = self.frequency.plot(pen=pg.mkPen(self.colors.right, width=2.2, style=C.Qt.DashLine), connect="finite")
+        self.vcurve = self.velocity.plot(pen=pg.mkPen(self.colors.speed, width=2.4), connect="finite")
         self.frequency.setYRange(-100, 100)
         self.velocity.setYRange(0, 1)
         graphs = box(
@@ -344,13 +376,13 @@ class Studio(W.QMainWindow):
             self.load_file(None)
 
     def plot(self, unit):
-        p = pg.PlotWidget(background=PAPER)
+        p = pg.PlotWidget(background=self.colors.paper)
         p.setMinimumSize(240, 100)
         p.setMouseEnabled(False, False)
         p.setMenuEnabled(False)
         p.hideButtons()
-        p.showGrid(x=True, y=True, alpha=0.17)
-        plot_axes(p, unit)
+        p.showGrid(x=self.grid_visible, y=self.grid_visible, alpha=0.17)
+        plot_axes(p, unit, c=self.colors)
         return p
 
     def devices(self):
@@ -479,6 +511,7 @@ class Studio(W.QMainWindow):
         self.run("ROUTING", check)
 
     def guided(self):
+        self.readings = TrialReadings()
         self.trials = W.QComboBox()
         self.trials.addItems(
             ["5   /   Smoke test", "50   /   Balanced study", "8   /   Edge + slow motion"]
@@ -501,7 +534,7 @@ class Studio(W.QMainWindow):
         self.cue = label("Ready", "number")
         self.take_btn = button("Begin attempt", self.attempt, "primary")
         self.schematic = Schematic()
-        self.stats = label("WAV recording is enabled only for guided attempts.", "muted")
+        self.stats = label("Guided attempts save local WAV files. Leave these fields blank without independent measurements.", "muted")
         self.stats.setWordWrap(True)
         self.cm, self.sec = W.QLineEdit(), W.QLineEdit()
         self.cm.setPlaceholderText("Measured cm")
@@ -516,7 +549,10 @@ class Studio(W.QMainWindow):
         self.trials.currentIndexChanged.connect(self.plan_preview)
         self.plan_preview()
         return box(
-            box(label("Guided study", "heading"), None, self.study_score),
+            box(
+                label("Guided study", "heading"), None,
+                button("Attempt history", self.attempt_history), self.study_score,
+            ),
             card(
                 box(
                     self.trials,
@@ -539,14 +575,16 @@ class Studio(W.QMainWindow):
                     box(self.hand, self.take_btn),
                 ),
             ),
+            self.readings,
             card(
                 self.stats,
                 box(
-                    label("Optional independent reference"), self.cm, self.sec, None, *self.answers
+                    label("Optional external measurements"), self.cm, self.sec, None, *self.answers
                 ),
             ),
             None,
             vertical=True,
+            space=7,
         )
 
     def plan_preview(self):
@@ -558,6 +596,12 @@ class Studio(W.QMainWindow):
             if check
             else "Mark near / far at 10 / 30 cm from the edge. Keep lateral paths 20 cm from the edge."
         )
+        if not self.folder:
+            self.stats.setText(
+                "Results are hidden until you save a decision. Each attempt records a local WAV."
+                if self.trials.currentIndex() == 1 else
+                "Results appear at STOP. Each attempt records a local WAV. Leave these fields blank without independent measurements."
+            )
         if not self.folder and check:
             self.show_path(collect.diagnostic_plan()[0])
             self.cue.setText("Preview")
@@ -581,18 +625,51 @@ class Studio(W.QMainWindow):
         if row:
             self.task.setText(collect.prompt(row))
 
-    def score_session(self):
+    def attempt_history(self):
+        if self.busy():
+            self.note.setText("Wait until the current recording finishes.")
+            return
+        folder = self.folder
+        if not folder:
+            path = W.QFileDialog.getExistingDirectory(
+                self, "Open a saved study folder", str(ROOT / "captures/studio")
+            )
+            if not path:
+                return
+            folder = Path(path)
+        try:
+            rows = history(folder)
+            if not rows:
+                self.note.setText("No saved decisions in this folder. Finish a take first.")
+                return
+            AttemptHistory(folder, rows, self).exec()
+        except (OSError, ValueError, KeyError, csv.Error) as exc:
+            self.note.setText(f"Cannot read study history. {exc}")
+
+    def open_saved_score(self):
+        if self.busy() or self.pending:
+            self.note.setText("Finish the attempt before viewing results.")
+            return
+        path = W.QFileDialog.getExistingDirectory(
+            self, "Open a saved study folder", str(ROOT / "captures/studio")
+        )
+        if path:
+            self.score_session(Path(path))
+
+    def score_session(self, folder=None):
         if self.busy() or self.pending:
             self.note.setText("Finish the attempt before viewing results.")
             return
         try:
             from .study import evaluate
 
-            result = evaluate(self.folder)
+            result = evaluate(folder or self.folder)
             summary = result["overall"]
             dlg = W.QDialog(self)
             dlg.setWindowTitle("Doppler Studio   •   Session results")
             matrix = grid(["Actual ↓", *summary["columns"]], len(CLASSES))
+            dlg.colors = self.colors
+            matrix.setParent(dlg)
             matrix.setMinimumSize(820, 202)
             matrix.verticalHeader().setDefaultSectionSize(28)
             for i, values in enumerate(summary["matrix"]):
@@ -646,6 +723,7 @@ class Studio(W.QMainWindow):
             self.note.setText("Finish the current attempt before leaving the study.")
             return
         self.folder = None
+        self.readings.reset()
         self.study_score.setEnabled(False)
         self.trials.setEnabled(True)
         self.hand.setCurrentIndex(0)
@@ -696,7 +774,14 @@ class Studio(W.QMainWindow):
         self.cm.clear()
         self.sec.clear()
         task = collect.next_trial(self.folder)
-        self.study_score.setEnabled((self.folder / "attempts.csv").is_file())
+        rows = history(self.folder)
+        self.study_score.setEnabled(any(r.get("decision") == "accept" for r in rows))
+        if rows:
+            last = rows[-1]
+            reason = self.readings.present(self.folder, last, last["decision"])
+        else:
+            self.readings.reset()
+            reason = ""
         self.show_path(task[1] if task else None)
         self.trials.setEnabled(not task)
         for field in self.measures:
@@ -706,8 +791,13 @@ class Studio(W.QMainWindow):
         self.task.setText(collect.prompt(task[1]) if task else "Session complete")
         self.cue.setText(f"Trial {task[0]}" if task else "Done")
         self.stats.setText(
-            ("Records a local WAV   •   " if task else "Saved   •   ") + str(self.folder)
+            reason or (
+                "Results appear after your decision. Record one motion per take."
+                if task and self.trials.currentIndex() == 1
+                else "Estimates are radial. Leave both reference fields empty unless you measured the motion separately."
+            )
         )
+        self.note.setText(f"Local study   •   {self.folder.name}   •   Each attempt saves a WAV. The model stays fixed.")
 
     def attempt(self):
         if (
@@ -733,9 +823,10 @@ class Studio(W.QMainWindow):
                     choice,
                     *[float(w.text()) if w.text() else None for w in (self.cm, self.sec)],
                 )
-                self.note.setText("Saved  •  Predicted " + self.pending["prediction"])
                 self.pending = None
                 self.next_task()
+                self.status.setText("OFFLINE")
+                self.note.setText(f"Saved   •   {self.folder.name}   •   Prediction shown above. Each new take records a WAV.")
             except Exception as err:
                 self.note.setText(str(err))
 
@@ -755,8 +846,33 @@ class Studio(W.QMainWindow):
         self.source_info.setWordWrap(True)
         self.dataset.currentIndexChanged.connect(self.refresh_metrics)
         self.method.currentIndexChanged.connect(self.show_metrics)
+        if not any((RUNS / d / "metrics.json").exists() for d in ("fit", "guided")):
+            return box(
+                label("Validation", "heading"),
+                card(
+                    label("LOCAL STUDIES", "tag"),
+                    label("Score a saved session", "large"),
+                    label("Choose a study folder to compare its original predictions with the prompted gestures."),
+                    label("Only accepted attempts count. Studio saves a summary and predictions locally.", "muted"),
+                    box(
+                        button("Open study folder…", self.open_saved_score, "primary"),
+                        button("Go to Guided study", lambda: self.nav.button(2).click()),
+                        None,
+                    ),
+                ),
+                card(
+                    label("READING THE SCORE", "tag"),
+                    label("Exact matches", "cue"),
+                    label("A wrong direction, an unresolved gesture or multiple events count as an error."),
+                    label("Speed and displacement", "cue"),
+                    label("An independent measurement is required to estimate physical error. A target distance is only a prompt."),
+                    label("No benchmark files are installed. A synthetic replay checks software behavior only.", "muted"),
+                ),
+                None,
+                vertical=True,
+            )
         return box(
-            label("Validation", "heading"),
+            box(label("Validation", "heading"), None, button("Open study folder…", self.open_saved_score)),
             card(
                 box(self.dataset, self.method, None, button("Refresh", self.refresh_metrics)),
                 self.score,
@@ -788,6 +904,11 @@ class Studio(W.QMainWindow):
             self.method.addItems(list(self.metrics))
             self.method.setCurrentText(DEFAULT)
             self.show_metrics()
+        except FileNotFoundError:
+            self.score.setText("No benchmark files in this installation")
+            self.source_info.setText(
+                "For your own trials, go to Guided study and open Session results after accepting a take."
+            )
         except Exception as err:
             self.score.setText("Missing results   /   Run train and benchmark")
             self.source_info.setText(str(err))
@@ -925,7 +1046,7 @@ class Studio(W.QMainWindow):
             f"0{self.slide + 1}    /    04      •      " + ("AUTOPLAY" if self.play else "MANUAL")
         )
         for index, mark in enumerate(self.slide_marks):
-            color = PINE if index == self.slide else "#e5dac7"
+            color = self.colors.left if index == self.slide else self.colors.edge
             mark.setStyleSheet(f"background:{color};border-radius:2px;")
         self.diagram.setCurrentIndex(self.slide)
         self.title.setText(slides[self.slide][0])
@@ -1003,6 +1124,8 @@ class Studio(W.QMainWindow):
         self.mode = mode
         self.status.setText(mode)
         if mode == "RECORDING":
+            self.readings.reset("Recording…")
+            self.stats.setText("Stay still until GO. Make one movement, then hold until STOP.")
             self.hand.setEnabled(False)
             self.take_btn.setEnabled(False)
         self.worker = Worker(task, self)
@@ -1042,6 +1165,8 @@ class Studio(W.QMainWindow):
         self.review_btn.setEnabled(bool(self.log or self.events))
         self.save.setEnabled(bool(self.trace or self.frames))
         self.pause.setEnabled(bool(self.frames) and self.mode == "ANALYZING")
+        if self.mode == "RECORDING":
+            self.mode = ""
         if self.folder:
             self.hand.setEnabled(True)
             self.take_btn.setEnabled(bool(self.schematic.trial and not self.pending))
@@ -1092,9 +1217,16 @@ class Studio(W.QMainWindow):
             self.pending = value
             self.show_path(self.schematic.trial)
             self.cue.setText("STOP")
+            if self.trials.currentIndex() == 1:
+                self.readings.reset("Decision first")
+                reason = "Save a decision to reveal the result."
+            else:
+                reason = self.readings.present(self.folder, value, "Detected")
             self.stats.setText(
-                f"Clipped by mic {value['clipped']}   •   Warnings {value['warnings']}   •   Lost samples {value['lost_samples']}   •   Accept or repeat for execution error"
+                f"Clipped by mic {value['clipped']}   •   Warnings {value['warnings']}   •   Lost samples {value['lost_samples']}   •   "
+                + (reason or "Positive Δ means a shortening path.")
             )
+            self.note.setText("Accept a correctly performed trial even when misclassified. Repeat only for an execution error.")
             self.status.setText("REVIEW")
         else:
             self.status.setText("OFFLINE")
@@ -1108,6 +1240,8 @@ class Studio(W.QMainWindow):
             self.stage.setCurrentIndex(0)
         if self.mode == "RECORDING":
             self.cue.setText("Stopped")
+            self.readings.reset("Stopped")
+            self.stats.setText("No new result. Previous saved decisions remain in Attempt history.")
             self.hand.setCurrentIndex(0)
 
     def start_live(self):
@@ -1360,7 +1494,7 @@ class Studio(W.QMainWindow):
 
     def add_event(self, e):
         self.result.setText(ARROWS.get(e.label, "") + "   " + e.label)
-        self.result.setStyleSheet(f"color:{WARNING}" if e.label == "UNKNOWN" else "")
+        self.result.setStyleSheet(f"color:{self.colors.warning}" if e.label == "UNKNOWN" else "")
         source = self.info.get("model")
         method = source.rsplit("_", 1)[-1] if source and e.source == "Model" else e.source
         self.method_tag.setText(method if e.label != "UNKNOWN" else "Unresolved")
@@ -1387,7 +1521,7 @@ class Studio(W.QMainWindow):
             e.note or f"DSP {e.dsp}, median {fmt(e.median)} m/s, path {fmt(e.path)} m"
         )
         self.history.item(0, 1).setForeground(
-            G.QColor(WARNING if e.label == "UNKNOWN" else PINE)
+            G.QColor(self.colors.warning if e.label == "UNKNOWN" else self.colors.left)
         )
         if e.note and self.mode == "LIVE":
             self.compare.setText(e.note)
@@ -1449,6 +1583,8 @@ class Studio(W.QMainWindow):
         self.note.setText("Stopped   •   Demo disarmed")
         if self.mode == "RECORDING":
             self.cue.setText("Stopped")
+            self.readings.reset("Stopped")
+            self.stats.setText("No new result. Previous saved decisions remain in Attempt history.")
             self.hand.setCurrentIndex(0)
         self.mode = ""
         self.timeline.setEnabled(False)

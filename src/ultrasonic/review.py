@@ -7,13 +7,14 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
 
 from .interactions import transition
-from .theme import CLAY, GRID, PAPER, PINE, WARNING, plot_axes
+from .theme import colors, plot_axes
 from .widgets import box, button, card, carrier_key, fill, fmt, grid, label
 
 
 class Review(W.QDialog):
     def __init__(self, events, frames, info, parent):
         super().__init__(parent)
+        self.colors = c = colors(parent)
         self.setWindowTitle("Doppler Studio   •   Event review")
         self.resize(min(parent.width(), 1100), min(parent.height(), 680))
         self.events = list(reversed(events))
@@ -24,20 +25,21 @@ class Review(W.QDialog):
         self.reading = label("", "muted")
         self.caution = label("")
         self.caution.setWordWrap(True)
-        self.caution.setStyleSheet(f"color:{WARNING}")
-        self.chart = pg.PlotWidget(background=PAPER)
+        self.caution.setStyleSheet(f"color:{c.warning}")
+        self.chart = pg.PlotWidget(background=c.paper)
         self.chart.setMinimumSize(340, 135)
         self.chart.hideButtons()
         self.chart.setMenuEnabled(False)
         self.chart.setMouseEnabled(False, False)
-        self.chart.showGrid(x=True, y=True, alpha=0.25)
-        plot_axes(self.chart, "Shift (Hz)", "Stream time (s)")
-        self.chart.addLine(y=0, pen=pg.mkPen(GRID))
+        plot_axes(self.chart, "Shift (Hz)", "Stream time (s)", c)
+        visible = getattr(parent, "grid_visible", True)
+        self.chart.showGrid(x=visible, y=visible, alpha=0.25)
+        self.chart.addLine(y=0, pen=pg.mkPen(c.grid))
         self.curves = [
             self.chart.plot(
                 pen=pg.mkPen(color, width=2.3, style=style), connect="finite"
             )
-            for color, style in ((PINE, Qt.SolidLine), (CLAY, Qt.DashLine))
+            for color, style in ((c.left, Qt.SolidLine), (c.right, Qt.DashLine))
         ]
         self.rows = grid(
             [
@@ -72,7 +74,7 @@ class Review(W.QDialog):
                 ],
             )
             self.rows.item(i, 2).setForeground(
-                G.QColor(WARNING if e.label == "UNKNOWN" else PINE)
+                G.QColor(c.warning if e.label == "UNKNOWN" else c.left)
             )
         self.origin = info.get("origin", "Replay")
         self.model = info.get("model") or "DSP"

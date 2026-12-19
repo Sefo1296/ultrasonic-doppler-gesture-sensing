@@ -1,6 +1,7 @@
-"""Build a local onedir application from the pinned Studio environment."""
+"""Build Studio. Use --signal-only for redistributable builds without local research files."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -9,12 +10,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from ultrasonic import RUNS, LOCAL
-from ultrasonic.widgets import studio_icon
 from PySide6.QtWidgets import QApplication
 
+from ultrasonic import LOCAL, RUNS
+from ultrasonic.widgets import studio_icon
 
-def build(output):
+
+def build(output, signal_only=False):
     output = output.resolve()
     target = output / "Doppler Studio"
     if target.exists():
@@ -66,6 +68,13 @@ def build(output):
         cwd=ROOT,
         env=env,
     )
+    if not signal_only:
+        include_local_files(target)
+    verify(target, env, signal_only)
+    app.quit()
+
+
+def include_local_files(target):
     for folder, patterns in [
         (LOCAL, ["*.json"]),
         (
@@ -83,6 +92,9 @@ def build(output):
                 dest = target / source.relative_to(ROOT)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, dest)
+
+
+def verify(target, env, signal_only):
     receipt = target / "verification.json"
     subprocess.run(
         [str(target / "Doppler Studio.exe"), "--verify", str(receipt)],
@@ -91,11 +103,28 @@ def build(output):
         timeout=100,
         env={k: v for k, v in env.items() if k != "PYTHONPATH"},
     )
+    report = json.loads(receipt.read_text())
+    if signal_only and (
+        report["models"]
+        or any(
+            (target / d).exists() for d in ("models", "results", "captures", ".local")
+        )
+    ):
+        raise RuntimeError("Signal-only folder contains local data")
+    if not signal_only and not report["models"]:
+        raise RuntimeError(
+            "No fitted models. Build with --signal-only or prepare private artifacts first."
+        )
     print(receipt.read_text())
-    app.quit()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
-    build(parser.parse_args().output)
+    parser.add_argument(
+        "--signal-only",
+        action="store_true",
+        help="Omit local models and research results",
+    )
+    args = parser.parse_args()
+    build(args.output, args.signal_only)

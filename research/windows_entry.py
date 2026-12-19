@@ -6,8 +6,9 @@ import time
 from pathlib import Path
 
 from ultrasonic import ROOT, models
-from ultrasonic.app import C, Studio, W, launch
+from ultrasonic.app import SOURCES, C, Studio, W, launch
 from ultrasonic.review import Review
+from ultrasonic.theme import THEMES
 
 
 def verify():
@@ -18,11 +19,16 @@ def verify():
     w.show()
     try:
         assert ROOT == Path(sys.executable).parent
-        assert w.model.currentData() == "event_weak68_RF" and not w.consent.isChecked()
-        from ultrasonic.theme import ICONS
+        local = bool(models.available())
+        assert w.model.currentData() == ("event_weak68_RF" if local else None)
+        assert not w.consent.isChecked() and not w.arm.isChecked()
+        if not local:
+            assert w.model.count() == 1
         from PySide6.QtGui import QPixmap
 
-        for icon in ["check", "up", "down"]:
+        from ultrasonic.theme import ICONS
+
+        for icon in ["check", "up", "down", "check-dark", "up-dark", "down-dark"]:
             assert not QPixmap(f"{ICONS}/{icon}.svg").isNull(), icon
         for name in models.available():
             models.load(name)
@@ -33,13 +39,20 @@ def verify():
             app.processEvents()
             time.sleep(0.005)
         assert w.worker is None, "Replay timeout"
-        assert [e.label for e in w.events] == ["LEFT", "RIGHT", "TOWARD", "AWAY"], w.note.text()
+        assert [e.label for e in w.events] == ["LEFT", "RIGHT", "TOWARD", "AWAY"], (
+            w.note.text()
+        )
         assert not w.demo.working and w.stage.currentIndex() == 1
         w.timer.stop()
         w.nav.button(4).click()
         app.processEvents()
         assert not w.arm.isChecked()
-        assert [c.currentText() for c in w.actions.values()] == ["Previous", "Next", "Start", "Exit"]
+        assert [c.currentText() for c in w.actions.values()] == [
+            "Previous",
+            "Next",
+            "Start",
+            "Exit",
+        ]
         # Real classified synthetic events, including the return stroke.
         left, right = w.events[:2]
         w.arm.click()
@@ -60,11 +73,19 @@ def verify():
         assert "RIGHT" in review.heading.text()
         assert "1 of 4" in review.summary.text()
         assert review.curves[0].getData()[0].size > 10
-        for i in range(5):
+        w.nav.button(5).click()
+        for tile in w.display.choices.buttons():
+            # Exercise the visual changes without writing user preferences.
+            tile.setChecked(True)
+            w.apply_display()
+            app.processEvents()
+            assert w.colors == tile.scheme and tile.height() >= 140
+        for i in range(len(SOURCES)):
             w.nav.button(i).click()
             app.processEvents()
             assert not w.grab().isNull()
-        assert w.metrics["event_weak68_RF"]["n"] == 27
+        if local:
+            assert w.metrics["event_weak68_RF"]["n"] == 27
         assert (Path(sys._MEIPASS) / "ultrasonic/dsp.py").is_file()
         from ultrasonic.train import summary
 
@@ -72,7 +93,8 @@ def verify():
         return dict(
             models=len(models.available()),
             prediction=w.info["prediction"],
-            pages=5,
+            pages=len(SOURCES),
+            themes=list(THEMES),
             review=True,
             event_search=True,
             loading_handoff=True,

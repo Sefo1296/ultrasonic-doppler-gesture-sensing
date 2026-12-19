@@ -4,14 +4,14 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
-from .theme import CLAY, INK, MUTED, PAPER, PINE, SELECT
+from .theme import colors
 from .widgets import box, card, label
 
 
 def motion_setting():
     motion = W.QCheckBox("Interface animations")
     motion.setToolTip(
-        "Animate controls for this session. Starts with your system preference."
+        "Change the motion preference in Settings. This choice is saved locally."
     )
     hints = W.QApplication.styleHints()
     enabled = W.QApplication.style().styleHint(W.QStyle.SH_Widget_Animate)
@@ -80,8 +80,8 @@ class TabStrip(W.QWidget):
     def paintEvent(self, event):
         with G.QPainter(self) as p:
             p.setRenderHint(G.QPainter.Antialiasing)
-            p.setPen(G.QPen(G.QColor("#c79672"), 1))
-            p.setBrush(G.QColor(SELECT))
+            p.setPen(G.QPen(G.QColor(colors(self).grid), 1))
+            p.setBrush(G.QColor(colors(self).selection))
             p.drawRoundedRect(self.pill.adjusted(0.5, 0.5, -0.5, -0.5), 16, 16)
 
 
@@ -126,19 +126,19 @@ class ActionSwitch(W.QCheckBox):
             p.setRenderHint(G.QPainter.Antialiasing)
             y = self.height() / 2
             if self.hasFocus():
-                p.setPen(G.QPen(G.QColor(PINE), 1))
+                p.setPen(G.QPen(G.QColor(colors(self).left), 1))
                 p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 14, 14)
             p.setPen(C.Qt.NoPen)
-            p.setBrush(G.QColor(PINE if self.isChecked() else MUTED))
+            p.setBrush(G.QColor(colors(self).left if self.isChecked() else colors(self).muted))
             p.drawRoundedRect(C.QRectF(5, y - 11, 40, 22), 11, 11)
             squash = 4 if self.isDown() and self.motion.isChecked() else 0
-            p.setBrush(G.QColor(PAPER))
+            p.setBrush(G.QColor(colors(self).paper))
             p.drawRoundedRect(
                 C.QRectF(8 + (18 - squash) * self.position, y - 8, 16 + squash, 16),
                 8,
                 8,
             )
-            p.setPen(G.QColor(INK))
+            p.setPen(G.QColor(colors(self).ink))
             p.drawText(
                 self.rect().adjusted(54, 0, -4, 0), C.Qt.AlignVCenter, self.text()
             )
@@ -186,7 +186,7 @@ class AnalysisButton(W.QPushButton):
             with G.QPainter(self) as p:
                 p.setRenderHint(G.QPainter.Antialiasing)
                 p.setPen(C.Qt.NoPen)
-                p.setBrush(G.QColor(CLAY))
+                p.setBrush(G.QColor(colors(self).right))
                 width = self.width() - 22
                 t = self.sweep.currentValue() if self.motion.isChecked() else 0.5
                 p.drawRoundedRect(
@@ -203,7 +203,7 @@ def loading_panel():
         line = W.QFrame()
         line.setFixedHeight(9)
         line.setMaximumWidth(width)
-        line.setStyleSheet("background:#eee6d6;border-radius:4px;")
+        line.setObjectName("placeholder")
         return line
 
     def metric(name):
