@@ -2,12 +2,13 @@
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtWidgets as W
 from PySide6 import QtGui as G
+from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
 
+from .interactions import transition
 from .theme import CLAY, GRID, PAPER, PINE, WARNING, plot_axes
-from .widgets import box, carrier_key, button, card, fill, fmt, grid, label
+from .widgets import box, button, card, carrier_key, fill, fmt, grid, label
 
 
 class Review(W.QDialog):
@@ -17,7 +18,7 @@ class Review(W.QDialog):
         self.resize(min(parent.width(), 1100), min(parent.height(), 680))
         self.events = list(reversed(events))
         self.times = np.array([f.t for f in frames])
-        self.rates = np.array([f.shifts for f in frames])
+        self.rates = np.array([f.shifts for f in frames], dtype=float).reshape(-1, 2)
         self.heading = label("", "heading")
         self.votes = label("", "muted")
         self.reading = label("", "muted")
@@ -33,7 +34,9 @@ class Review(W.QDialog):
         plot_axes(self.chart, "Shift (Hz)", "Stream time (s)")
         self.chart.addLine(y=0, pen=pg.mkPen(GRID))
         self.curves = [
-            self.chart.plot(pen=pg.mkPen(color, width=2.3, style=style), connect="finite")
+            self.chart.plot(
+                pen=pg.mkPen(color, width=2.3, style=style), connect="finite"
+            )
             for color, style in ((PINE, Qt.SolidLine), (CLAY, Qt.DashLine))
         ]
         self.rows = grid(
@@ -71,16 +74,38 @@ class Review(W.QDialog):
             self.rows.item(i, 2).setForeground(
                 G.QColor(WARNING if e.label == "UNKNOWN" else PINE)
             )
-        origin = info.get("origin", "Replay")
+        self.origin = info.get("origin", "Replay")
+        self.model = info.get("model") or "DSP"
+        self.summary = label("", "muted")
+        self.search = W.QLineEdit()
+        self.search.setAccessibleName("Search event log")
+        self.search.setPlaceholderText("Gesture, decision or #ID")
+        self.search.setClearButtonEnabled(True)
+        self.search.setMaximumWidth(0)
+        self.search.hide()
+        self.search.textChanged.connect(self.filter_rows)
+        self.search.returnPressed.connect(self.rows.setFocus)
+        self.search_btn = button("Search", self.toggle_search)
+        self.search_btn.setToolTip(
+            "Search events (Ctrl+F). Esc clears and closes search."
+        )
+        done = button("Done", self.accept, "primary")
+        for control in (self.search_btn, done):
+            control.setAutoDefault(False)
+        self.expand = transition(self, self.search.setMaximumWidth)
+        self.expand.finished.connect(self.finish_search)
+        self.find = G.QShortcut(G.QKeySequence.Find, self)
+        self.find.activated.connect(self.open_search)
+        self.motion = getattr(parent, "motion", None)
+        self.search_open = False
         layout = box(
             box(
                 label("Event review", "heading"),
-                label(
-                    f"{origin}   /   {len(events)} events   •   {info.get('model') or 'DSP'}",
-                    "muted",
-                ),
+                self.summary,
                 None,
-                button("Done", self.accept, "primary"),
+                self.search,
+                self.search_btn,
+                done,
             ),
             self.rows,
             card(
@@ -101,10 +126,78 @@ class Review(W.QDialog):
         layout.setStretch(2, 3)
         self.setLayout(layout)
         self.rows.currentCellChanged.connect(self.inspect)
-        self.rows.selectRow(0)
+        self.filter_rows("")
+
+    def toggle_search(self):
+        self.set_search(not self.search_open)
+
+    def open_search(self):
+        self.set_search(True)
+        self.search.selectAll()
+
+    def set_search(self, show):
+        self.expand.stop()
+        self.search_open = show
+        self.search_btn.setText("Close search" if show else "Search")
+        if show:
+            self.search.show()
+            self.search.setFocus()
+        else:
+            self.search.clear()
+            self.search_btn.setFocus()
+        width = 236 if show else 0
+        if self.motion and self.motion.isChecked():
+            self.expand.setStartValue(self.search.maximumWidth())
+            self.expand.setEndValue(width)
+            self.expand.start()
+        else:
+            self.search.setMaximumWidth(width)
+            self.finish_search()
+
+    def finish_search(self):
+        self.search.setVisible(self.search_open)
+
+    def keyPressEvent(self, event):
+        if self.search_open and event.key() == Qt.Key_Escape:
+            self.set_search(False)
+        else:
+            super().keyPressEvent(event)
+
+    def filter_rows(self, text):
+        terms = text.casefold().split()
+        matches = []
+        current = self.rows.currentRow()
+        for i, event in enumerate(self.events):
+            fields = f"{event.label} {event.source} {event.model_vote or ''} {event.dsp}".casefold()
+            match = all(
+                (term[1:].lstrip("0") or "0") == str(event.id)
+                if term.startswith("#")
+                else term in fields
+                for term in terms
+            )
+            if match:
+                matches.append(i)
+            self.rows.setRowHidden(i, not match)
+        count = f"{len(matches)} of " if terms else ""
+        self.summary.setText(
+            f"{self.origin}   /   {count}{len(self.events)} events   •   {self.model}"
+        )
+        self.chart.setVisible(bool(matches))
+        if matches:
+            target = current if current in matches else matches[0]
+            self.rows.selectRow(target)
+            self.rows.scrollToItem(self.rows.item(target, 0))
+        else:
+            self.rows.clearSelection()
+            self.rows.setCurrentCell(-1, -1)
+            self.heading.setText("No matching events" if terms else "No events")
+            for field in (self.caution, self.votes, self.reading):
+                field.clear()
+            for curve in self.curves:
+                curve.clear()
 
     def inspect(self, row, *_):
-        if row < 0:
+        if row < 0 or self.rows.isRowHidden(row):
             return
         event = self.events[row]
         self.heading.setText(
@@ -119,7 +212,9 @@ class Review(W.QDialog):
         left, right = event.start - 0.15, event.end + 0.15
         use = (self.times >= left) & (self.times <= right)
         self.caution.setText(
-            event.note if np.any(use) else "Trace unavailable for this event. Summary retained."
+            event.note
+            if np.any(use)
+            else "Trace unavailable for this event. Summary retained."
         )
         t = self.times[use]
         y = self.rates[use].copy()

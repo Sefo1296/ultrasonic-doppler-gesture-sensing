@@ -1,5 +1,7 @@
 """Shared Qt controls."""
 
+from math import pi, sin
+
 from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
@@ -225,3 +227,86 @@ class WorkspaceMap(W.QWidget):
         p.setPen(G.QColor(MUTED))
         p.drawText(C.QRectF(85, 214, 280, 26), C.Qt.AlignCenter, "Horizontal swipe area")
         p.end()
+
+
+class SlideDiagram(W.QWidget):
+    """Concept drawings for the demo deck. These never render signal data."""
+
+    def __init__(self, index):
+        super().__init__()
+        self.index = index
+        self.setMinimumSize(300, 145)
+        self.setAccessibleName({
+            1: "Both speaker tones reach each of four microphones",
+            2: "Shortening paths raise the pitch, lengthening paths lower it",
+            3: "Swipe right, return to center, then hold until ready",
+        }[index])
+
+    def paintEvent(self, event):
+        with G.QPainter(self) as p:
+            p.setRenderHint(G.QPainter.Antialiasing)
+            p.translate(self.width() / 2, self.height() / 2)
+            scale = min(self.width() / 400, self.height() / 200, 1.4)
+            p.scale(scale, scale)
+            p.translate(-200, -100)
+            for x in range(8, 400, 16):
+                for y in range(4, 200, 16):
+                    p.setPen(G.QColor("#e5dac7"))
+                    p.drawPoint(x, y)
+            (self.paths, self.shifts, self.round_trip)[self.index - 1](p)
+
+    @staticmethod
+    def caption(p, x, y, text, ink=INK):
+        p.setPen(G.QColor(ink))
+        p.drawText(C.QRectF(x - 90, y - 12, 180, 24), C.Qt.AlignCenter, text)
+
+    def paths(self, p):
+        for i, (name, color) in enumerate((("18.5 kHz", PINE), ("19.0 kHz", CLAY))):
+            y = 56 + i * 88
+            for j in range(4):
+                end = 28 + j * 48
+                path = G.QPainterPath(C.QPointF(109, y))
+                path.cubicTo(198, y, 204, end, 293, end)
+                p.setPen(G.QPen(G.QColor(color), 1.8, C.Qt.DashLine if i else C.Qt.SolidLine))
+                p.setBrush(C.Qt.NoBrush)
+                p.drawPath(path)
+            p.setBrush(G.QColor(color))
+            p.setPen(C.Qt.NoPen)
+            p.drawEllipse(C.QPointF(109, y), 7, 7)
+            self.caption(p, 56, y, name, color)
+        for j in range(4):
+            y = 28 + j * 48
+            p.setBrush(G.QColor(PAPER))
+            p.setPen(G.QPen(G.QColor(INK), 2))
+            p.drawEllipse(C.QPointF(293, y), 6, 6)
+            self.caption(p, 342, y, f"Mic {j}")
+
+    def shifts(self, p):
+        for i, (name, color, cycles) in enumerate(
+            (("Shortening path", PINE, 7), ("Lengthening path", CLAY, 4))
+        ):
+            y = 50 + i * 83
+            self.caption(p, 83, y, name, color)
+            path = G.QPainterPath(C.QPointF(165, y))
+            for x in range(1, 211):
+                path.lineTo(165 + x, y - 21 * sin(2 * pi * cycles * x / 210))
+            p.setPen(G.QPen(G.QColor(color), 2.1))
+            p.drawPath(path)
+        self.caption(p, 200, 181, "Illustration, not to scale", MUTED)
+
+    def round_trip(self, p):
+        for y, start, end, color, title in (
+            (53, 70, 330, PINE, "1    Swipe right"),
+            (114, 330, 70, CLAY, "2    Return to center"),
+        ):
+            self.caption(p, 200, y - 20, title, color)
+            p.setPen(G.QPen(G.QColor(color), 2.5, C.Qt.SolidLine, C.Qt.RoundCap))
+            p.setBrush(G.QColor(color))
+            p.drawEllipse(C.QPointF(start, y), 4, 4)
+            p.drawLine(start, y, end, y)
+            for dy in (-7, 7):
+                p.drawLine(end, y, end + (11 if start > end else -11), y + dy)
+        p.setPen(C.Qt.NoPen)
+        p.setBrush(G.QColor("#dfead9"))
+        p.drawRoundedRect(91, 145, 218, 36, 17, 17)
+        self.caption(p, 200, 163, "3    Hold until READY", PINE)

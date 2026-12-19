@@ -1,5 +1,13 @@
 # Change log
 
+## 1.4 · 19 December 2026 · Slide controls and event review
+
+- Paired each gesture label with its menu and made the demo switch keyboard accessible. Four diagrams explain the slide content. A hold bar displays the return gate’s existing eight-frame count.
+- Added a moving tab highlight, switch feedback and expanding search. Devices has a session override for system motion preferences. Stop and Esc still take effect immediately.
+- Added loading placeholders and a busy button for replay. Successful analysis, cancellation and errors clear the pending state.
+- Review supports Ctrl+F, combined filters and exact event numbers. Empty results clear the previous trace. Plotting now handles integer samples at gaps.
+- The device-free suite passed 60 tests. No new recordings, model training, detector tuning or independent live accuracy measurements were made for this interface release.
+
 ## 1.3 · 19 December 2026 · Slide controls
 
 - Slide commands now wait for a return stroke and eight quiet frames. An explicit center button recovers a missed return. Monitor still logs each event.

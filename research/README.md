@@ -70,8 +70,8 @@ Use the pinned Python 3.13 environment and generate the models and metrics first
 $py = '.\.venv-studio\Scripts\python.exe'
 & $py -m pip install --target .local\bundler pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11
 $env:PYTHONPATH = '.local\bundler;src'
-& $py research\build_windows.py dist
+& $py research\build_windows.py dist\v1.4
 Remove-Item Env:PYTHONPATH
 ```
 
-The build verifies all available model contracts, four synthetic labels, five desktop screens, the review chart, score calculation and the presence of the source files needed for session hashing. It writes a local verification receipt. A fresh verification uses the executable with `--verify` followed by a new path to a JSON file. The source checkout remains the training environment.
+Choose a new destination if the output folder already exists. The build verifies locally fitted model contracts, four synthetic labels, five desktop screens, the return stroke and hold cue, review filtering and plotting, score calculation and the source files needed for session hashing. It writes a local verification receipt. A fresh verification uses the executable with `--verify` followed by a new path to a JSON file. The source checkout remains the training environment.

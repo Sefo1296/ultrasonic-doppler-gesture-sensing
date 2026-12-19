@@ -90,9 +90,10 @@ QPushButton#minor:disabled {{color:#827866;}}
 QPushButton#stop {{color:#902c25;background:#fcece5;border-color:#d8a69d;font-weight:600;}}
 QPushButton#stop:hover {{color:{PAPER};background:#922a25;border-color:#922a25;}}
 QPushButton#nav {{background:transparent;border:1px solid transparent;color:#5b5041;
-    font-weight:600;padding:7px 12px;}}
+    font-weight:600;padding:7px 13px;border-radius:16px;}}
 QPushButton#nav:hover {{background:#eadfcb;}}
-QPushButton#nav:checked {{background:{INK};color:{PAPER};}}
+QPushButton#nav:checked {{background:transparent;color:#79351b;}}
+QPushButton#analysis:disabled {{color:{CLAY};background:{PAPER};}}
 QPushButton:focus,QLineEdit:focus,QComboBox:focus,QDoubleSpinBox:focus,
 QPushButton#minor:focus,QPushButton#stop:focus,QPushButton#nav:focus,QPushButton#primary:focus {{
     border:1px solid {PINE};}}
@@ -101,6 +102,8 @@ QTableWidget {{background:{PAPER};alternate-background-color:#f6f1e8;border:none
 QTableWidget::item:selected {{background:{SELECT};color:{INK};border:none;}}
 QTableWidget::item:hover:!selected {{background:#f4eadb;}}
 QHeaderView::section {{background:#eee6d6;color:#594d3d;border:none;padding:6px;font-weight:600;}}
+QProgressBar {{border:none;background:#e5dac7;border-radius:4px;}}
+QProgressBar::chunk {{background:{PINE};border-radius:4px;}}
 QSlider::groove:horizontal {{height:4px;background:#d4c9b6;border-radius:2px;}}
 QSlider::handle:horizontal {{background:{CLAY};width:14px;margin:-5px 0;border-radius:7px;}}
 QSlider::handle:horizontal:focus {{background:{PINE};}}

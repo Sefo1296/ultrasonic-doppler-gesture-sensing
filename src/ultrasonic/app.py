@@ -17,23 +17,31 @@ from PySide6 import QtWidgets as W
 from . import CLASSES, ROOT, RUNS, audio, collect, models, replay
 from .data import dump
 from .dsp import Engine
+from .interactions import (
+    ActionSwitch,
+    AnalysisButton,
+    TabStrip,
+    loading_panel,
+    motion_setting,
+)
 from .review import Review
-from .slides import ReturnGate
+from .slides import QUIET_FRAMES, ReturnGate
 from .spectral import DT
 from .theme import CLAY, PAPER, PINE, PLUM, STYLE, WARNING, palette, plot_axes
 from .widgets import (
     ARROWS,
-    carrier_key,
-    WorkspaceMap,
-    studio_icon,
     Schematic,
+    SlideDiagram,
+    WorkspaceMap,
     box,
     button,
     card,
+    carrier_key,
     fill,
     fmt,
     grid,
     label,
+    studio_icon,
 )
 
 PROFILE = ROOT / ".local/devices.json"
@@ -63,7 +71,7 @@ class Worker(C.QThread):
 class Studio(W.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Doppler Studio   •   1.3   /   Acoustic gesture sensing")
+        self.setWindowTitle("Doppler Studio   •   1.4   /   Acoustic gesture sensing")
         self.setPalette(palette(self.palette()))
         self.setStyleSheet(STYLE)
         self.setWindowIcon(studio_icon())
@@ -87,6 +95,7 @@ class Studio(W.QMainWindow):
         self.note = label("No device open   •   Live recording off", "muted")
         self.note.setWordWrap(True)
         self.emergency = button("■   Stop   Esc", self.stop, "stop")
+        self.motion = motion_setting()
         self.nav = W.QButtonGroup(self)
         self.pages = W.QStackedWidget()
         logo = label()
@@ -96,7 +105,8 @@ class Studio(W.QMainWindow):
             b = button(text, lambda index=i: self.pages.setCurrentIndex(index), "nav")
             self.nav.addButton(b, i)
             b.setCheckable(True)
-            header.addWidget(b)
+        self.tabs = TabStrip(self.nav, self.motion)
+        header.addWidget(self.tabs)
         self.nav.button(0).setChecked(True)
         header.addStretch()
         header.addWidget(self.status)
@@ -161,8 +171,8 @@ class Studio(W.QMainWindow):
         )
         self.start = button("Start live", self.start_live, "primary")
         self.pause = button("Pause", self.pause_playback)
-        self.open = button("Open WAV", self.open_wav)
-        self.demo = button("Synthetic replay", self.example)
+        self.open = AnalysisButton("Open WAV", self.open_wav, self.motion)
+        self.demo = AnalysisButton("Synthetic replay", self.example, self.motion)
         self.save = button("Export", self.save_results)
         self.review_btn = button("Review", self.review, "minor")
         self.review_btn.setToolTip("Inspect decisions and per-event Doppler shifts after stopping")
@@ -251,6 +261,7 @@ class Studio(W.QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         dashboard.setLayout(layout)
         self.stage.addWidget(dashboard)
+        self.stage.addWidget(loading_panel())
         self.model.currentIndexChanged.connect(self.change_selection)
         self.mics.currentIndexChanged.connect(self.change_selection)
         return box(controls, self.stage, vertical=True)
@@ -363,7 +374,7 @@ class Studio(W.QMainWindow):
         endpoints.setStretch(1, 1)
         endpoints.setStretch(3, 1)
         return box(
-            label("Audio & calibration", "heading"),
+            box(label("Audio & calibration", "heading"), None, self.motion),
             card(
                 label("DUPLEX PROFILE   /   48 kHz   •   4 IN   /   2 OUT", "tag"),
                 endpoints,
@@ -393,12 +404,15 @@ class Studio(W.QMainWindow):
                 ),
             ),
             card(
-                label("SIGNAL QUALITY   /   LAST MONITOR FRAME", "tag"),
-                self.quality,
-                label(
-                    "SNR is carrier power relative to the median outer-bin noise. For weak reception, check Windows audio enhancements.",
-                    "muted",
+                box(
+                    label("SIGNAL QUALITY   /   LAST MONITOR FRAME", "tag"),
+                    None,
+                    label(
+                        "SNR compares carrier power to outer-bin noise. For weak signals, check Windows audio enhancements.",
+                        "muted",
+                    ),
                 ),
+                self.quality,
             ),
             None,
             vertical=True,
@@ -805,22 +819,44 @@ class Studio(W.QMainWindow):
         self.errs.setText("     •     ".join(errors) or "No errors in this small sample")
 
     def slides(self):
-        self.arm = W.QCheckBox("Enable actions inside this demo")
+        self.arm = ActionSwitch("Enable demo actions", self.motion)
+        self.arm.setToolTip("Control only the slides on this screen. Esc turns actions off.")
         self.actions = {}
-        controls = box()
-        for k, action in enumerate(["Previous", "Next", "Start", "Exit"]):
+        controls = box(space=20)
+        for direction, action in zip(CLASSES[:4], ("Previous", "Next", "Start", "Exit")):
             combo = W.QComboBox()
             combo.addItems(["Previous", "Next", "Start", "Exit", "Play", "Pause", "None"])
             combo.setCurrentText(action)
-            self.actions[CLASSES[k]] = combo
-            controls.addWidget(label(CLASSES[k], "muted"))
-            controls.addWidget(combo)
+            combo.setAccessibleName(f"{direction.title()} gesture action")
+            self.actions[direction] = combo
+            caption = label(f"{ARROWS[direction]}   {direction}", "tag")
+            caption.setBuddy(combo)
+            controls.addLayout(box(caption, combo, vertical=True, space=5), 1)
+        self.slide_marks = [W.QFrame() for _ in range(4)]
+        for mark in self.slide_marks:
+            mark.setFixedSize(32, 5)
         self.slide_no = label("", "tag")
         self.title = label("", "number")
         self.copy = label("", "heading")
         self.copy.setWordWrap(True)
+        self.diagram = W.QStackedWidget()
+        self.diagram.setStyleSheet("background:transparent;")
+        self.diagram.addWidget(WorkspaceMap())
+        self.diagram.setMinimumHeight(145)
+        self.diagram.widget(0).setMinimumHeight(145)
+        for index in range(1, 4):
+            self.diagram.addWidget(SlideDiagram(index))
+        content = box(box(None, self.title, self.copy, None, vertical=True), self.diagram, space=28)
+        content.setStretch(0, 7)
+        content.setStretch(1, 5)
         self.feedback = label("Dry run. No keyboard or external actions.", "muted")
         self.slide_prompt = label("PREVIEW", "cue")
+        self.hold = W.QProgressBar()
+        self.hold.setAccessibleName("Quiet frames since return")
+        self.hold.setRange(0, QUIET_FRAMES)
+        self.hold.setFixedSize(155, 8)
+        self.hold.setTextVisible(False)
+        self.hold.hide()
         self.center_btn = button("I’m centered", self.centered)
         self.center_btn.setEnabled(False)
         self.center_btn.setToolTip("Use only after returning to center if the return was missed.")
@@ -829,10 +865,13 @@ class Studio(W.QMainWindow):
         self.arm.toggled.connect(self.disarm_slides)
         self.show_slide()
         return box(
-            label("Touchless slides", "heading"),
-            card(controls, self.arm),
-            card(None, self.slide_no, self.title, self.copy, None),
-            card(box(self.slide_prompt, None, self.center_btn), self.feedback),
+            box(label("Touchless slides", "heading"), None, self.arm),
+            card(controls),
+            card(
+                box(self.slide_no, None, box(*self.slide_marks, space=5)),
+                content,
+            ),
+            card(box(self.slide_prompt, self.hold, None, self.center_btn), self.feedback),
             label(
                 "Start live or replay in Monitor. Swipe once, return to center and hold until READY. Esc stops audio and actions.",
                 "muted",
@@ -847,6 +886,8 @@ class Studio(W.QMainWindow):
 
     def centered(self):
         self.return_gate.reset()
+        self.hold.hide()
+        self.hold.setValue(0)
         self.center_btn.setEnabled(False)
         self.slide_prompt.setText("READY" if self.arm.isChecked() else "PREVIEW")
         self.feedback.setText(
@@ -865,24 +906,28 @@ class Studio(W.QMainWindow):
         slides = [
             (
                 "Sound in motion",
-                "Two speakers send different tones. A moving hand changes the frequencies of their reflections.",
+                "Each speaker plays a different tone. The pitch of each echo changes as your hand moves.",
             ),
             (
                 "Eight signal paths",
-                "Four microphone channels capture both tones. Correlated microphones share voting weight.",
+                "Four microphones pick up both tones. Correlated channels share voting weight.",
             ),
             (
                 "From shift to speed",
-                "Positive shifts indicate a shortening path. Radial-equivalent speed is a projection of hand motion.",
+                "A shortening path raises the pitch. The speed estimate captures only motion along the acoustic path.",
             ),
             (
                 "A gesture becomes a command",
-                "Only a completed event with enough directional contrast can change these slides.",
+                "One swipe changes the slide. Return to center and hold still before the next command.",
             ),
         ]
         self.slide_no.setText(
             f"0{self.slide + 1}    /    04      •      " + ("AUTOPLAY" if self.play else "MANUAL")
         )
+        for index, mark in enumerate(self.slide_marks):
+            color = PINE if index == self.slide else "#e5dac7"
+            mark.setStyleSheet(f"background:{color};border-radius:2px;")
+        self.diagram.setCurrentIndex(self.slide)
         self.title.setText(slides[self.slide][0])
         self.copy.setText(slides[self.slide][1])
 
@@ -890,10 +935,14 @@ class Studio(W.QMainWindow):
         if self.return_gate.observe(frame.state):
             self.centered()
             self.feedback.setText("Return ignored. Swipe again in either direction.")
+        elif self.return_gate.returned:
+            self.hold.setValue(self.return_gate.quiet)
 
     def dispatch(self, e):
         if self.return_gate.consume(e):
             if self.return_gate.returned:
+                self.hold.setValue(0)
+                self.hold.show()
                 self.slide_prompt.setText("HOLD STILL")
                 self.feedback.setText("Return ignored. Hold at center until READY.")
             else:
@@ -944,7 +993,13 @@ class Studio(W.QMainWindow):
         self.pause.setEnabled(mode == "LIVE")
         self.review_btn.setEnabled(False)
         self.save.setEnabled(False)
-        self.stage.setCurrentIndex(int(mode in ("ANALYZING", "LIVE")))
+        if mode == "ANALYZING":
+            active = self.open if self.file else self.demo
+            active.set_working(True)
+            self.note.setText("Analyzing locally   •   No audio device open")
+            self.stage.setCurrentIndex(2)
+        else:
+            self.stage.setCurrentIndex(int(mode == "LIVE"))
         self.mode = mode
         self.status.setText(mode)
         if mode == "RECORDING":
@@ -982,6 +1037,8 @@ class Studio(W.QMainWindow):
             self.start,
         ):
             w.setEnabled(True)
+        self.demo.set_working(False)
+        self.open.set_working(False)
         self.review_btn.setEnabled(bool(self.log or self.events))
         self.save.setEnabled(bool(self.trace or self.frames))
         self.pause.setEnabled(bool(self.frames) and self.mode == "ANALYZING")
@@ -1149,6 +1206,7 @@ class Studio(W.QMainWindow):
 
     def frames_ready(self, data):
         self.events, self.frames, self.info = data
+        self.stage.setCurrentIndex(1)
         self.status.setText("REPLAY" if self.file else "SYNTHETIC")
         self.timeline.setRange(0, len(self.frames) - 1)
         self.timeline.setEnabled(True)
@@ -1382,6 +1440,10 @@ class Studio(W.QMainWindow):
         self.timer.stop()
         if self.worker:
             self.worker.cancel.set()
+        if self.stage.currentIndex() == 2:
+            self.stage.setCurrentIndex(0)
+            self.demo.set_working(False)
+            self.open.set_working(False)
         self.clear_reading()
         self.status.setText("STOPPED")
         self.note.setText("Stopped   •   Demo disarmed")

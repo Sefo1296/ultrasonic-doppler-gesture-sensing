@@ -27,27 +27,38 @@ def verify():
         for name in models.available():
             models.load(name)
         w.demo.click()
+        assert w.demo.working and w.stage.currentIndex() == 2
         end = time.monotonic() + 45
         while w.worker and time.monotonic() < end:
             app.processEvents()
             time.sleep(0.005)
         assert w.worker is None, "Replay timeout"
         assert [e.label for e in w.events] == ["LEFT", "RIGHT", "TOWARD", "AWAY"], w.note.text()
+        assert not w.demo.working and w.stage.currentIndex() == 1
+        w.timer.stop()
+        w.nav.button(4).click()
+        app.processEvents()
+        assert not w.arm.isChecked()
+        assert [c.currentText() for c in w.actions.values()] == ["Previous", "Next", "Start", "Exit"]
         # Real classified synthetic events, including the return stroke.
         left, right = w.events[:2]
-        w.arm.setChecked(True)
+        w.arm.click()
         w.dispatch(right)
         assert w.slide == 1
         w.dispatch(left)
-        assert w.slide == 1
+        assert w.slide == 1 and w.hold.isVisible()
         for _ in range(8):
             w.slide_frame(next(frame for frame in w.frames if frame.state == "IDLE"))
+        assert not w.hold.isVisible() and w.slide_prompt.text() == "READY"
         w.dispatch(right)
-        assert w.slide == 2
+        assert w.slide == 2 and w.diagram.currentIndex() == 2
         w.arm.setChecked(False)
         w.seek(len(w.frames) - 1)
         review = Review(w.events, w.frames, w.info, w)
-        review.inspect(1)
+        review.open_search()
+        review.search.setText("right")
+        assert "RIGHT" in review.heading.text()
+        assert "1 of 4" in review.summary.text()
         assert review.curves[0].getData()[0].size > 10
         for i in range(5):
             w.nav.button(i).click()
@@ -63,6 +74,9 @@ def verify():
             prediction=w.info["prediction"],
             pages=5,
             review=True,
+            event_search=True,
+            loading_handoff=True,
+            hold_feedback=True,
             swipe_return=True,
             score=True,
             audio=False,

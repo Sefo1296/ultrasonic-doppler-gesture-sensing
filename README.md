@@ -1,18 +1,20 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**Doppler Studio v1.3** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**Doppler Studio v1.4** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
 **[Main report v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf)** · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
 
 [Recognition results (engine 1.1)](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
-![Doppler Studio home and gesture workspace](docs/screens/v1.2/welcome.png)
+![Doppler Studio home and gesture workspace](docs/screens/v1.4/welcome.png)
 
-The cream desktop uses a solid green trace for the left carrier, dashed terracotta for the right and plum for speed. The v1.3 interface keeps the **v1.1 signal engine, model files and results paths** unchanged. A public checkout starts in signal-only mode. The private Windows build also includes the fitted classifiers.
+The cream desktop uses a solid green trace for the left carrier, dashed terracotta for the right and plum for speed. The v1.4 interface keeps the **v1.1 signal engine, model files and results paths** unchanged. A public checkout starts in signal-only mode. The private Windows build also includes the fitted classifiers.
+
+**Devices → Interface animations** controls tab, switch, search and loading animations for the current session. Studio starts with the system motion preference. Gesture recognition and the hold indicator work in either setting. Loading placeholders disappear when the analysis worker returns. The moving bar on the button indicates activity without estimating a completion percentage.
 
 ## Run on this laptop
 
-The local Windows build opens directly from `dist\v1.3\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+The local Windows build opens directly from `dist\v1.4\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
 
 From the repository root in PowerShell, use the command below after [setup](#clean-setup-and-cli). Both launchers start with audio off.
 
@@ -26,13 +28,13 @@ From the repository root in PowerShell, use the command below after [setup](#cle
 
 ### Slide demo · one command per round trip
 
-Enable actions inside the demo, start live in Monitor and wait for IDLE. Switch to Slide demo. The slide prompt is separate from the live detector state.
+Start live in Monitor and wait for IDLE. Open **Slide demo**. Each direction sits above its action menu. Turn on **Enable demo actions**. The slide prompt tells you when the deck can accept a command. The monitor continues to report every event.
 
 1. At **READY**, swipe right from the middle toward the right speaker. Stop briefly for the slide to advance.
 2. At **RETURN TO CENTER**, move back along the same path. The return appears in the event log but cannot turn the slide back.
-3. At **HOLD STILL**, pause at center until **READY**, then swipe right again. From slide 1 the sequence is 2, 2, 3. The same rule works in reverse.
+3. At **HOLD STILL**, pause at center while the green bar fills. Moving again restarts the count. Wait for **READY**, then swipe right again. From slide 1 the sequence is 2, 2, 3. The same rule works in reverse.
 
-![Returning after a right swipe in the silent demo](docs/screens/slide-return.png)
+![Returning after a right swipe in the silent demo](docs/screens/v1.4/slides.png)
 
 The app infers a return from the opposite direction in either the final label or the signal direction. It then requires eight consecutive quiet frames (256 ms). Waiting at the edge alone does not release the lock. The laptop cannot locate your palm. If it misses a return or combines both strokes, return to center, hold still and select **I’m centered**. To deliberately reverse direction, first finish the return and wait for READY.
 
@@ -42,9 +44,13 @@ TOWARD resets the presentation to slide 1 without autoplay. Its AWAY return is i
 
 Leave **Random Forest / 2+3 · event** and **All inputs** selected. Four synchronized inputs feed the motion detector and speed estimate. The trained forest classifies completed motion using microphones 2 and 3. Strong sustained phase evidence can take precedence below the model’s frequency band. Keep horizontal swipes between the two speakers. A lateral swipe past an edge can look like a depth change on both tones. The app cannot localize an untracked hand.
 
-![Native event monitor](docs/screens/v1.2/monitor.png)
+![Native event monitor](docs/screens/v1.4/monitor.png)
 
-After **Stop**, choose **Review** or double-click an event to inspect its model vote, signal decision, signed shifts and speed. **Export** before starting another run. Live review retains the last 1,000 event summaries and up to 20 minutes of derived frames in memory. Export writes CSVs and a monitor image under `results/studio/v1.1/exports`. Live mode never saves a WAV. Guided study does.
+After **Stop**, choose **Review** or double-click an event to inspect its model vote, signal decision, signed shifts and speed. Press **Ctrl+F** or choose **Search** in Review. Try `right` across the result, model vote, decision and DSP columns, or `#02` for a specific event. Combine terms to narrow the list. Esc closes search and restores all rows. Filtering leaves the export intact.
+
+![Searching the synthetic event log for right](docs/screens/v1.4/review.png)
+
+**Export** before starting another run. Live review retains the last 1,000 event summaries and up to 20 minutes of derived frames in memory. Export writes CSVs and a monitor image under `results/studio/v1.1/exports`. Live mode never saves a WAV. Guided study does.
 
 ## First physical check
 

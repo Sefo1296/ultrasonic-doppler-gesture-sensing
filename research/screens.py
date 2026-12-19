@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ultrasonic import ROOT
-from ultrasonic.app import C, Studio, W, Review
+from ultrasonic.app import C, Review, Studio, W
 
 if __name__ == "__main__":
     app = W.QApplication([])
@@ -14,8 +14,9 @@ if __name__ == "__main__":
     win = Studio()
     win.setAttribute(C.Qt.WA_DontShowOnScreen)
     win.resize(1210, 660)
+    win.motion.setChecked(False)
     win.show()
-    folder = ROOT / "docs/screens/v1.2"
+    folder = ROOT / "docs/screens/v1.4"
     folder.mkdir(exist_ok=True, parents=True)
     app.processEvents()
     assert win.grab().save(str(folder / "welcome.png"))
@@ -30,6 +31,10 @@ if __name__ == "__main__":
         win.nav.button(i).click()
         app.processEvents()
         print(name, win.size(), win.pages.currentWidget().minimumSizeHint())
+        if i == 4:
+            win.arm.click()
+            win.dispatch(win.events[1])
+            app.processEvents()
         if i == 2:
             win.trials.setCurrentIndex(2)
             app.processEvents()
@@ -37,7 +42,8 @@ if __name__ == "__main__":
     review = Review(win.events, win.frames, win.info, win)
     review.setAttribute(C.Qt.WA_DontShowOnScreen)
     review.show()
-    review.rows.selectRow(1)
+    review.open_search()
+    review.search.setText("right")
     app.processEvents()
     assert review.grab().save(str(folder / "review.png"))
     assert review.curves[0].getData()[0].size > 15
