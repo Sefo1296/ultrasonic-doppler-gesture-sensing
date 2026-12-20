@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf7ef">
+  <title>Doppler Studio · Acoustic gesture sensing for Windows</title>
+  <link rel="canonical" href="https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/">
+  <meta property="og:title" content="Doppler Studio · Your hand is the remote">
+  <meta property="og:description" content="Try four gestures and see how laptop speakers and microphones can control slides without a camera.">
+  <meta property="og:image" content="https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/screens/v1.5/slides.png">
+  <meta property="og:type" content="website">
+  <meta name="description" content="Control a slide demo with a wave of your hand. Explore how two laptop speakers and four microphone channels detect motion. Download Doppler Studio 1.5 for Windows.">
+  <link rel="icon" href="site/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site/studio.css">
+  <script src="site/studio.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to main content</a>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="external" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M6 5h13v13"/>
+      </symbol>
+      <symbol id="qr" viewBox="0 0 24 24">
+        <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h4m0-3v-1m-7 7v1m4 0h3"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M3 12h17m-7-7 7 7-7 7"/>
+      </symbol>
+      <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+    </defs>
+  </svg>
+  <header class="wrap topbar">
+    <a class="logo" href="#top"><img src="site/mark.svg" width="38" height="38" alt="">Doppler Studio</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#studio">Inside the app</a>
+      <a href="#results">Results</a>
+    </nav>
+    <div class="tools">
+      <a class="textlink source" href="https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing">GitHub <svg class="icon"><use href="#external"/></svg></a>
+      <button type="button" id="share" class="outline" aria-haspopup="dialog"><svg class="icon"><use href="#qr"/></svg>Share</button>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero wrap">
+      <div class="lead">
+        <div class="kicker"><i></i> Acoustic gesture sensing</div>
+        <h1>Your hand is<br>the <em>remote.</em></h1>
+        <p>Swipe above your laptop to change slides in Doppler Studio. The speakers send two tones. The microphones hear your hand move. No camera needed.</p>
+        <div class="actions">
+          <a class="download" href="https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/download/v1.5.0/Doppler-Studio-Signal-Windows-x64-v1.5.zip" id="download">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="currentColor"><path d="M0 2.7 8.2 1.6v7.6H0zm9.6-1.3L20 0v9.2H9.6zM0 10.6h8.2v7.6L0 17.1zm9.6 0H20V20L9.6 18.5z"/></svg>
+            Download for Windows
+          </a>
+          <a class="textlink report" href="Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.0.pdf" target="_blank" rel="noopener">Read report <svg class="icon"><use href="#external"/></svg></a>
+        </div>
+        <p class="meta">v1.5 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; 100 MB ZIP &nbsp; · &nbsp; Signal only</p>
+        <details class="install" id="install">
+          <summary>How to run it</summary>
+          <p>Extract the entire ZIP, then open <b>Doppler Studio.exe</b>. Choose <b>Play silent demo</b> to start without audio. For live testing, follow <b>Studio Guide.html</b> in the same folder.</p>
+          <a href="https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/tag/v1.5.0">Release notes and checksum ↗</a>
+        </details>
+      </div>
+      <div class="demo" id="demo" role="group" aria-label="Interactive slide simulation">
+        <div class="demo-head">
+          <span>Gesture simulator</span>
+          <span><span class="dot"></span>Audio off</span>
+        </div>
+        <svg id="stage" viewBox="0 0 600 390" role="img" aria-labelledby="scene-title scene-description">
+          <title id="scene-title">A hand above a laptop controlling a slide</title>
+          <desc id="scene-description">An illustration of two sound fields around an open laptop. Choose a gesture below to simulate a slide command.</desc>
+          <defs>
+            <linearGradient id="aluminum" x2="0.1" y2="1">
+              <stop stop-color="#d6d5ba"/><stop offset="1" stop-color="#fffbea"/>
+            </linearGradient>
+            <linearGradient id="screen" x2=".8" y2="1">
+              <stop stop-color="#174a40"/><stop offset="1" stop-color="#092d28"/>
+            </linearGradient>
+            <linearGradient id="copper" x2=".35" y2="1">
+              <stop stop-color="#ffd6a4"/><stop offset="1" stop-color="#ef9263"/>
+            </linearGradient>
+            <pattern id="vents" width="4" height="3.5" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r=".83" fill="#3f5548"/>
+            </pattern>
+            <filter id="blur" x="-20%" y="-150%" width="140%" height="400%">
+              <feGaussianBlur stdDeviation="6"/>
+            </filter>
+            <clipPath id="display"><rect x="130" y="39" width="340" height="199" rx="5"/></clipPath>
+            <clipPath id="palm">
+              <path id="handShape" d="M316 361c-8-13-10-19-20-26l-26-15c-14-8-16-19-25-30l-31-33c-8-10-2-20 10-17 19 4 28 26 43 25 7 0 7-7 5-15l-13-59c-3-14 13-19 18-4l17 53 1-68c0-17 18-18 19-1l3 67 13-55c4-16 21-11 18 4l-8 62 13-32c6-14 20-7 16 7l-13 54c-3 17-4 30 1 43l14 25z"/>
+            </clipPath>
+          </defs>
+          <ellipse cx="300" cy="328" rx="229" ry="10" fill="#19362b" opacity=".24" filter="url(#blur)"/>
+          <g id="laptop" stroke-linejoin="round">
+            <rect x="119" y="27" width="362" height="225" rx="13" fill="#a9ae9a" stroke="#233e35" stroke-width="2"/>
+            <rect x="122" y="29" width="356" height="222" rx="11" fill="#162d27"/>
+            <circle cx="300" cy="34" r="1.4" fill="#869488"/>
+            <g clip-path="url(#display)">
+              <rect x="130" y="39" width="340" height="199" fill="url(#screen)"/>
+              <g id="wave"></g>
+              <text id="slide-caption" x="151" y="67">SLIDE DEMO</text>
+              <text id="counter" text-anchor="end" x="449" y="67">01 / 04</text>
+              <text id="slide-title" x="150" y="109">Sound in motion</text>
+            </g>
+            <path d="M65 315h470v7q0 7-16 8H81q-16-1-16-8z" stroke="#364b42" stroke-width="1.8" fill="#b3b5a3"/>
+            <path d="M119 249h362l53 64q4 6-5 6H71q-9 0-5-6z" fill="url(#aluminum)" stroke="#30453e" stroke-width="1.7"/>
+            <path d="M129 255h16l-29 39H94zM455 255h16l35 39h-22z" fill="url(#vents)"/>
+            <path d="M160 251h280" stroke="#182e29" stroke-width="3"/>
+            <g id="keys" fill="#43564d"></g>
+            <path d="M243 297h114l7 18H236z" stroke="#939d8d" fill="none"/>
+            <path d="M256 319h88q-2 4-7 4h-74q-5 0-7-4" fill="#586a5e"/>
+          </g>
+          <g id="echoes" fill="none" stroke-width="1.6">
+            <g stroke="#297c66" id="leftEcho"></g>
+            <g stroke="#c45629" id="rightEcho"></g>
+          </g>
+          <g id="palmMove">
+            <g transform="translate(43 -12) rotate(13 311 250)">
+              <ellipse cx="297" cy="311" rx="69" ry="10" opacity=".2" filter="url(#blur)" fill="#172e23"/>
+              <use href="#handShape" fill="url(#copper)" stroke="#5f321f" stroke-width="2.4"/>
+              <g clip-path="url(#palm)" fill="none">
+                <path d="M214 255c32 15 32 29 46 43s47 11 71 33l19 30M326 357l-10-25-45-16-46-58" stroke="#e27b49" stroke-width="11" opacity=".49"/>
+                <path d="M222 246c17 9 22 19 32 23m12-78 12 54m24-74 1 58m33-43-10 53m34-19-10 33" stroke="#ffe0b9" stroke-width="4" stroke-linecap="round"/>
+                <path d="M266 265q17 2 23 21m-11-39 8-3m19-10 7 1m13 7 8 2m10 9 6 3m-46 71q26 0 39-12m-34 17q13 1 23-4" stroke="#944626" stroke-width="1.45" stroke-linecap="round"/>
+                <path d="M298 175q3-10 11-3l-1 10h-9zm-34 17q2-9 9-5l3 9-9 2zm68-6q6-8 10 1l-2 9-8-2zm24 34q5-6 9-1l-3 8-7-2z" fill="#ffdfbb" stroke="#b56743"/>
+              </g>
+              <path d="M303 348l60-25 29 40-76 21z" fill="#236350" stroke="#193f35" stroke-width="2"/>
+              <path d="M310 359l59-25m-55 32 60-26" stroke="#f5cc8c" stroke-width="3.5"/>
+            </g>
+          </g>
+        </svg>
+        <p class="live" id="sim-result" role="status">Choose a gesture to control the slide</p>
+        <div class="gestures" aria-label="Choose a simulated gesture">
+          <button data-move="left"><svg class="icon"><use href="#arrow"/></svg>Left</button>
+          <button data-move="right"><svg class="icon"><use href="#arrow"/></svg>Right</button>
+          <button data-move="toward"><svg class="icon"><use href="#arrow"/></svg>Toward</button>
+          <button data-move="away"><svg class="icon"><use href="#arrow"/></svg>Away</button>
+        </div>
+        <noscript>Enable JavaScript for the interactive illustration.</noscript>
+      </div>
+    </div>
+
+    <section id="how" class="band">
+      <div class="wrap">
+        <div class="kicker"><i></i>How it works</div>
+        <h2>Two tones. Four gestures.</h2>
+        <div class="steps">
+          <article>
+            <svg viewBox="0 0 82 38" aria-hidden="true"><path d="M4 14h9l10-8v26l-10-8H4zM30 12q7 7 0 14m6-20q14 13 0 26"/><path d="M78 14h-9L59 6v26l10-8h9zM52 12q-7 7 0 14M46 6q-14 13 0 26"/></svg>
+            <h3>Send two tones</h3>
+            <p>The left speaker plays 18.5 kHz and the right plays 19 kHz. Each tone identifies its speaker in the returning sound.</p>
+          </article>
+          <article>
+            <svg viewBox="0 0 82 38" aria-hidden="true"><path d="M1 19h8l3-7 4 14 5-22 5 30 5-24 5 16 4-7h5"/><path d="M45 19h4l4-12 3 21 3-16 3 12 3-14 3 18 3-15 3 6h7"/></svg>
+            <h3>Hear the shift</h3>
+            <p>Four microphone channels pick up the echoes. As a hand moves closer, the reflected frequency rises. Moving away lowers it.</p>
+          </article>
+          <article>
+            <svg viewBox="0 0 82 38" aria-hidden="true"><path d="M9 4h41v29H9zM15 10h17m-17 6h11"/><path d="M39 20h35m-9-9 9 9-9 9"/></svg>
+            <h3>Change the slide</h3>
+            <p>A right swipe advances the built-in deck. Return to center and pause. The app ignores that return so you can advance again.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap tour" id="studio">
+      <div>
+        <div class="kicker"><i></i>Inside the app</div>
+        <h2>See what the <br>laptop hears.</h2>
+        <div class="choices" role="group" aria-label="Application screenshots">
+          <button data-view="monitor" aria-pressed="true">Monitor</button>
+          <button data-view="slides" aria-pressed="false">Slides</button>
+          <button data-view="guided" aria-pressed="false">Study</button>
+        </div>
+        <p id="view-copy" aria-live="polite">Watch both frequency shifts and the estimated radial speed. The last event shows the final direction once the gesture ends.</p>
+      </div>
+      <button class="preview" id="zoom" aria-haspopup="dialog" aria-label="Enlarge the current application screenshot">
+        <img id="workspace" src="screens/v1.5/monitor.png" alt="Doppler Studio Monitor during silent replay" width="1210" height="660">
+        <span><svg class="icon"><path d="M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5"/></svg></span>
+      </button>
+    </section>
+
+    <section class="evidence" id="results">
+      <div class="wrap">
+        <div>
+          <div class="kicker"><i></i>Development results</div>
+          <h2>What did it get right?</h2>
+          <p>We replayed 27 trials from one participant. Each movement needed exactly one correct detection. A stationary trial passed only if the detector recorded no event.</p>
+          <p>The private Random Forest recovered four lateral gestures in each comparison. Performance on new users in a live room remains unmeasured.</p>
+          <a class="textlink" href="Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.0.pdf" target="_blank" rel="noopener">Read the final report <span>PDF · 28 pages</span> <svg class="icon"><use href="#external"/></svg></a>
+        </div>
+        <div class="comparison">
+          <div class="choices" role="group" aria-label="Select replay condition">
+            <button data-mode="uncued" aria-pressed="true">No start cue</button>
+            <button data-mode="guided" aria-pressed="false">Guided</button>
+          </div>
+          <div class="bars" aria-live="polite">
+            <div class="measurement">Public download · Signal only <strong id="signal">18 / 27</strong></div>
+            <div class="track"><div id="signalbar" style="width:66.6667%"></div></div>
+            <div class="measurement">Private study · Random Forest <strong id="model">22 / 27</strong></div>
+            <div class="track"><div id="modelbar" style="width:81.4815%"></div></div>
+            <p id="condition">The detector had to decide when movement began. Both versions split four gestures into multiple events.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div><a class="logo" href="#top"><img src="site/mark.svg" width="32" height="32" alt="">Doppler Studio</a>
+      <p>Saif Eldin Hany &nbsp;·&nbsp; Amr Mohamed &nbsp;·&nbsp; Mohamed Alaa</p>
+    </div>
+    <div class="links"><a href="https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing">Source code ↗</a><a href="#top">Back to top ↑</a></div>
+  </footer>
+
+  <dialog id="share-box" aria-labelledby="share-title">
+    <form method="dialog"><button class="close" aria-label="Close share panel"><svg class="icon"><use href="#x"/></svg></button></form>
+    <h2 id="share-title">Share Doppler Studio</h2>
+    <p>Scan to open the demo and report.</p>
+    <img src="site/share.svg" width="240" height="240" alt="QR code for the public Doppler Studio page">
+    <label for="public-url">Project link</label>
+    <div class="copy"><input id="public-url" readonly value="https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/"><button id="copy" aria-live="polite">Copy</button></div>
+  </dialog>
+  <dialog id="zoom-box" aria-label="Application screenshot">
+    <form method="dialog"><button class="close" aria-label="Close screenshot"><svg class="icon"><use href="#x"/></svg></button></form>
+    <img id="large" alt="">
+  </dialog>
+</body>
+</html>
