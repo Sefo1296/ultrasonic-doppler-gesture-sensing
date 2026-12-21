@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Doppler Studio — Acoustic gesture sensing</title>
+<link rel="icon" href="@@mark@@">
+<style>@@style@@</style>
+</head>
+<body>
+<main id="deck" aria-label="Doppler Studio presentation" aria-roledescription="slide deck">
+  <canvas id="field" width="1600" height="900" aria-hidden="true"></canvas>
+  <div id="machine">@@art@@</div>
+  <div id="score" aria-hidden="true">
+    <div><span>Signal processing alone</span><b id="count0"></b><div id="bar0" class="marks"></div></div>
+    <div><span>With the private Random Forest</span><b id="count1"></b><div id="bar1" class="marks"></div></div>
+  </div>
+
+  <section data-name="Doppler Studio" class="cover">
+    <h1>Doppler<br><em>Studio</em></h1>
+    <p class="deckline">Controlling slides with hand gestures<br>and a laptop’s own audio hardware</p>
+    <p class="team">Saif Eldin Hany &nbsp; / &nbsp; Amr Mohamed &nbsp; / &nbsp; Mohamed Alaa</p>
+    <aside>
+      <p>Can a laptop tell that I just swiped right, even with its camera covered? We built a Windows application that listens to echoes from a moving hand. I’ll show you what happens when I want to advance twice.</p>
+      <p>The animation is a silent illustration. The desktop application performs the sensing. The HTML presentation itself uses the keyboard, pointer or touch.</p>
+      <cite>Final engineering report, pp. 2–4. Original laptop artwork from the Doppler Studio project.</cite>
+    </aside>
+  </section>
+
+  <section data-name="A repeated swipe" class="return">
+    <h2>How do you swipe right twice?</h2>
+    <div class="return-copy">
+      <div class="step-number" id="step-number">01</div>
+      <h3 id="step-title">Start at the center</h3>
+      <p id="step-copy">The presenter starts on slide 1.</p>
+      <button id="replay" class="text-action">Replay the sequence</button>
+    </div>
+    <p class="caption">Illustration of Studio’s built-in slide demo</p>
+    <aside>
+      <p>Follow the slide number on the laptop. Right advances once, the return leaves the slide in place, and a second right advances again. Without this rule the presenter would keep undoing the last command.</p>
+      <p>Studio records both strokes. The controller waits for the opposite direction and eight quiet frames, 256 ms, before it accepts another action. A user can confirm the center manually if the return goes undetected. Toward starts the demo and away exits gesture control.</p>
+      <cite>Final engineering report, p. 23. Command handling in src/ultrasonic/slides.py and app.py.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Two tones" class="tones" data-color="pine">
+    <h2>Each speaker has its own tone</h2>
+    <div class="freq f-left"><span>Left speaker</span><strong>18.5</strong><small>kHz</small></div>
+    <div class="freq f-right"><span>Right speaker</span><strong>19</strong><small>kHz</small></div>
+    <p class="wide-note">Four microphone channels pick up both tones at 48 kHz.<br>That gives us eight acoustic paths to compare.</p>
+    <aside>
+      <p>Why use two speakers? With a single tone, a swipe toward one speaker can sound like a hand moving closer to the whole laptop. A different frequency for each speaker lets us track their reflections separately.</p>
+      <p>We used an HP EliteBook 845 G8. Turning off audio enhancements helped recover the high frequencies. Two of the four inputs were highly correlated, so the detector reduces their combined weight. Eight paths do not imply eight independent sensors.</p>
+      <cite>Final engineering report, pp. 5–9. Device configuration and multichannel experiments.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Doppler shifts" class="signs" data-color="pine">
+    <h2>What does a swipe sound like?</h2>
+    <p class="sub">When a sound path shortens, the echo frequency rises. When it lengthens, the frequency falls.</p>
+    <div class="wave-label first">Left echo <b id="echo0">falls</b></div>
+    <div class="wave-label second">Right echo <b id="echo1">rises</b></div>
+    <div class="directions" aria-label="Illustrate a gesture">
+      <div><span>Gesture</span><span>Left tone</span><span>Right tone</span></div>
+      <button data-sign="1,-1"><span>Left</span><span>Rises</span><span>Falls</span></button>
+      <button data-sign="-1,1" aria-pressed="true"><span>Right</span><span>Falls</span><span>Rises</span></button>
+      <button data-sign="1,1"><span>Toward</span><span>Rises</span><span>Rises</span></button>
+      <button data-sign="-1,-1"><span>Away</span><span>Falls</span><span>Falls</span></button>
+    </div>
+    <p class="caption">Illustrative waveforms near the laptop center. Frequency changes are exaggerated.</p>
+    <aside>
+      <p>For a right swipe near the middle, the hand moves farther from the left speaker and closer to the right. The signs go in opposite directions. Select Toward to show both rising, then Away for both falling.</p>
+      <p>Each path includes travel from the speaker to the hand and back to a microphone. The detector compares energy above and below each tone over the event. If the sign evidence is too weak it can return UNKNOWN.</p>
+      <cite>Final engineering report, pp. 6, 8–9. Sign convention in src/ultrasonic/dsp.py.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Event detection" class="monitor">
+    <h2>When does a gesture begin?</h2>
+    <div class="exhibit"><button class="enlarge" aria-label="Enlarge the Monitor screenshot"><img src="@@monitor@@" alt="Studio Monitor showing signed shifts and radial speed in synthetic replay"></button>
+    <p>Studio Monitor during silent synthetic replay</p></div>
+    <div class="timings">
+      <h3>1.6 seconds</h3><p>Studio learns the background while the hand stays still.</p>
+      <h3>256 milliseconds</h3><p>Each analysis window contains 12,288 samples per input.</p>
+      <h3>Every 32 milliseconds</h3><p>The window moves forward. Sustained motion opens an event, and a pause closes it.</p>
+    </div>
+    <aside>
+      <p>Click the screenshot to enlarge the running display. ACTIVE describes what the detector sees right now. Last event shows the direction it assigned to a completed movement. Press Escape to return.</p>
+      <p>The detector cleans up the direct carrier and compares the sidebands with the background. The ordinary start threshold is higher than the continuation threshold, so a short dip need not split the gesture. A full quiet window after calibration helps prevent premature starts.</p>
+      <cite>Final engineering report, pp. 9, 21. Studio 1.5.1 Monitor screenshot in Dusk from the project’s silent replay.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Slow motion" class="slow" data-color="peach">
+    <h2>Why did slow movements disappear?</h2>
+    <p class="sub">At 18.5 kHz, a radial speed of 0.05 m/s shifts the echo by only</p>
+    <div class="bigshift">5.4 <em>Hz</em></div>
+    <div class="slowtext">
+      <p>The ordinary spectrum starts at <b>7.81 Hz</b>. A slow approach can fall below that threshold.</p>
+      <p>Studio also tracks how the echo’s phase changes over time. Both tones must support the direction.</p>
+    </div>
+    <div class="axis" aria-label="The 5.4 Hz shift is below the first 7.81 Hz spectral bin">
+      <span class="zero">Carrier</span><span class="threshold">First spectral bin</span>
+      <span class="slowpeak">Slow echo</span><span class="stop">12 Hz</span>
+    </div>
+    <p class="caption">On 24 generated shifts from 4 to 8 Hz, the detector went from 8 correct to all 24. Physical sensitivity still needs testing.</p>
+    <aside>
+      <p>Two slow downward motions produced UNKNOWN in an early live session. For a weak slow echo, assigning the first available frequency bin could exaggerate speed. We use the phase advance of differences between 16 ms averages, after correcting carrier drift.</p>
+      <p>The slow rule requires sustained coherence on both tones and checks for faster motion that could masquerade as a low rate. No human trial in the guided set triggered the phase override. In a noisy generated test the faintest echoes still failed in all 12 cases.</p>
+      <cite>Final engineering report, pp. 12, 20. Controlled signal checks in docs/REPORT_v1_1.md.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Speed and distance" class="speed" data-color="peach">
+    <h2>What does the speed reading mean?</h2>
+    <p class="sub">Studio measures movement along a sound path. A sideways motion can cover much more ground.</p>
+    <div class="formula">
+      <h3>v = <span class="fraction"><span>343 × Δf</span><span>2 × f</span></span></h3>
+      <p>We assume a sound speed of 343 m/s.<br>The factor of two accounts for the trip out and back.</p>
+    </div>
+    <div class="calculator">
+      <label for="shift">Shift at 19 kHz <b id="shiftval">+10 Hz</b></label>
+      <input id="shift" type="range" min="-25" max="25" step="1" value="10">
+      <div><output id="velocity">+0.090</output> m/s</div>
+      <p>Signed radial velocity</p>
+      <div><output id="distance">+7.22</output> cm</div>
+      <p>Projected displacement in 0.80 seconds</p>
+    </div>
+    <p class="caption">Worked example with a constant shift and 25 valid samples. Positive values mean a shortening path.</p>
+    <aside>
+      <p>Drag the frequency shift through zero. When the sign reverses the displacement changes direction. The slider illustrates the equation with ideal inputs. It does not simulate the detector’s acceptance threshold.</p>
+      <p>The live display uses the greater valid speed magnitude across the two carriers. Displacement uses signed estimates from the single carrier with the most coverage, requiring at least 60% of active samples. Missing values remain missing. We have no independent distance reference yet.</p>
+      <cite>Final engineering report, p. 13. The equation uses the first-order Doppler approximation.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Machine learning" class="forest" data-color="plum">
+    <h2>How the Random Forest learns a gesture</h2>
+    <p class="sub">The public app uses the two shift signs. Our private version adds a classifier after it detects a gesture.</p>
+    <div class="features">
+      <h3>68 features</h3>
+      <p>For each tone on inputs 2 and 3, we summarize how energy changes above and below the tone.</p>
+      <div id="feature-rows" aria-label="Four signal paths, each with 17 features"></div>
+      <small>17 measurements per path across four paths.</small>
+    </div>
+    <div class="training">
+      <h3>300 trees</h3>
+      <p>Each tree scores the possible gestures. The forest adds those scores and picks the strongest match.</p>
+      <p>We trained on one 25-clip session and tested on the other, then swapped sessions. The forest matched <b>48 of 50</b> labels.</p>
+      <small>One participant recorded both sessions on the same night.</small>
+    </div>
+    <aside>
+      <p>All four inputs contribute to detection and speed. For classification we use two channels, two carriers and 17 statistics per path. The event includes 160 ms on each side. The forest combines class scores across trees. The detector handles quiet intervals.</p>
+      <p>The event SVM with those features matched 47 of 50 in the session comparison. On later guided trials both matched 24 of 27. A small transfer experiment with tablet digit images gave no consistent gain over training from scratch. We kept the event forest in the private build and never published the trained weights.</p>
+      <cite>Final engineering report, pp. 10–11, 15–16, 19. Model counts in docs/final_comparison.json.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Guided replay" class="test guided">
+    <h2>How much does a start cue help?</h2>
+    <p class="sub">First we gave both systems the recorded start cue. Each mark represents one trial.</p>
+    <div class="takeaway">
+      <h3>27 trials</h3>
+      <p>One participant made six movements in each direction and held still three times.</p>
+      <p>We counted a movement only if the system reported the correct direction exactly once.</p>
+    </div>
+    <p class="caption">Guided development replay. Each filled mark counts one match. The marks show totals in sorted order.</p>
+    <aside>
+      <p>These are later recordings, separate from the 50 training clips. The cue opens the detector at GO but never reveals the direction. Extra events, rejections and misses all count against the result. An idle trial requires no event.</p>
+      <p>The private classifier recovered two left and two right swipes. Both versions split two movements toward the laptop. A fixed crop matched 26 of 27 with another forest, but it needed a known recording window that a live presenter cannot supply.</p>
+      <cite>Final engineering report, pp. 10, 16–17. Guided confusion matrices and paired matches in docs/final_replay.json.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Uncued replay" class="test uncued" data-color="sage">
+    <h2>Without a cue, each score fell by two</h2>
+    <p class="sub">We replayed the same 27 files. This time each system had to find the start of the movement.</p>
+    <div class="takeaway">
+      <h3>4 extra matches</h3>
+      <p>The forest recovered four lateral gestures that the signal rule missed.</p>
+      <p>Both systems split four gestures into multiple events. A better direction label cannot undo a duplicate.</p>
+    </div>
+    <p class="caption">One participant on one laptop. We used these recordings during development, so live accuracy remains unknown.</p>
+    <aside>
+      <p>These are paired results. The forest retained all 18 signal-only successes and added four. It still mislabeled one fast left swipe as toward, and it split one right and three toward gestures.</p>
+      <p>Each recording began with a fresh detector. We used this replay to improve the quiet startup rule. That makes it useful for debugging but unsuitable for claiming an independent success rate in a continuous presentation.</p>
+      <cite>Final engineering report, pp. 18, 26. Uncued confusion matrices and paired matches in docs/final_replay.json.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Beyond the speakers" class="edge" data-color="sage">
+    <h2>Why can a right swipe look like “away”?</h2>
+    <p class="sub">The same rightward motion at 0.20 m/s produces different echoes as the hand passes the speaker.</p>
+    <div class="boundary">
+      <h3 id="region">At the center</h3>
+      <p class="pair"><b id="lhz">−7.47 Hz</b> &nbsp; / &nbsp; <b id="rhz">+7.67 Hz</b></p>
+      <p id="interpret">The left path lengthens while the right path shortens. Studio reads RIGHT.</p>
+      <button class="text-action" id="edge-toggle">Move past the speaker</button>
+    </div>
+    <p class="caption">Geometry simulation with speakers 15 cm either side of center. Studio cannot measure absolute hand position.</p>
+    <aside>
+      <p>Move the illustration outside the right speaker. Both shifts now have the same sign, just like a hand moving away. This explains a real observation during development. The outward stroke read AWAY and the return read TOWARD.</p>
+      <p>The illustrated example uses assumed coordinates. The outer zones remain available in the eight-trial diagnostic study. During ordinary use, stay between the speakers. Reversing every depth label near the edge would also reject genuine depth movements.</p>
+      <cite>Final engineering report, p. 14. Finite-difference model in research/edge_geometry.py, x = 0 and +25 cm.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Guided study" class="study">
+    <h2>Will it work for a new presenter?</h2>
+    <div class="exhibit"><button class="enlarge" aria-label="Enlarge the Guided study screenshot"><img src="@@guided@@" alt="Guided study with a target movement and separate fields for the measured result"></button>
+    <p>Studio’s 50-trial protocol before the first movement</p></div>
+    <div class="plan">
+      <h3>Next experiment</h3>
+      <p>Keep the detector fixed and recruit new participants on different days.</p>
+      <p>Use 50 balanced trials per session. Hide each prediction until the operator accepts, repeats or skips the attempt.</p>
+      <p>Measure hand travel independently and count unintended slide changes during continuous use.</p>
+    </div>
+    <aside>
+      <p>The five-trial setup check and eight edge and slow trials reveal results after analysis. The balanced study delays feedback to protect the operator’s decision. A correctly executed gesture must count even if Studio gets it wrong.</p>
+      <p>We would report errors per participant, coverage and false commands per minute. For speed, compare with an independently timed motion projected onto the same acoustic path. Guided recording stores audio locally and does not automatically train a new model.</p>
+      <cite>Final engineering report, pp. 22, 25. Studio 1.5.1 Guided study screenshot in Rose. This is a proposed experiment.</cite>
+    </aside>
+  </section>
+
+  <section data-name="Demonstration" class="closing" data-color="pine">
+    <h2>Try Doppler Studio</h2>
+    <p class="invitation">Can you advance twice<br>with <em>two right swipes?</em></p>
+    <p class="outro">Start with the silent demo on Windows.<br>For live gestures, stay between the speakers.</p>
+    <a href="https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/" target="_blank" rel="noopener" class="code">
+      <img src="@@qr@@" alt="Scan or click to open Doppler Studio"><span>Windows download and report</span>
+    </a>
+    <aside>
+      <p>Return to the opening challenge. Show the silent demo first. For live use, check the audio setup in Studio, wait for readiness, enable demo actions, swipe right and pause. Return to center and wait for READY before repeating. Keep the desktop’s Stop control within reach.</p>
+      <p>The QR code opens the public site. Its illustration works on a phone. The real application runs on Windows and needs compatible audio hardware for live sensing. The public edition uses signal processing alone.</p>
+      <cite>Final engineering report, pp. 21–27. Project site and the Studio Guide included with the Windows package.</cite>
+    </aside>
+  </section>
+
+  <div class="stamp"><img alt="" src="@@mark@@"><span id="brand"></span></div>
+  <div class="page" id="page"></div>
+  <progress max="13" value="1" id="progress" aria-label="Presentation progress"></progress>
+</main>
+<div id="toolbar" role="toolbar" aria-label="Presentation controls">
+  <button id="back" aria-label="Previous slide" title="Previous (Left)">‹</button>
+  <button id="next" aria-label="Next slide" title="Next (Right or Space)">›</button>
+  <button id="jump" title="Go to a slide (G)">Slides</button>
+  <button id="notes" title="Toggle notes (N)">Notes</button>
+  <button id="present" title="Open a separate presenter window (P)">Presenter</button>
+  <button id="motion" aria-pressed="true" title="Toggle motion (M)">Motion</button>
+  <button id="full" title="Full screen (F)">Full screen</button>
+</div>
+<dialog id="popup"><button id="dismiss" aria-label="Close">×</button><div id="inside"></div></dialog>
+<div id="announce" role="status"></div>
+<noscript>This slide presentation needs JavaScript enabled in the browser.</noscript>
+<script>
+@@init@@
+const results=@@scores@@;
+@@script@@
+</script>
+</body>
+</html>

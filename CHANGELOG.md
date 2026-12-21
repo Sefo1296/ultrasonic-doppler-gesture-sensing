@@ -1,5 +1,11 @@
 # Change log
 
+## 1.5.1 · 21 December 2026 · Desktop palettes and presentation
+
+- Added Rose and Dusk. All five theme previews fit the Settings row at the minimum window width.
+- Corrected a chart label error when changing themes. Fractional radial speeds keep their m/s scale. Recognition and speed calculations are unchanged.
+- Added an offline HTML slide deck with a separate presenter window, a repeated-swipe animation and interactive examples of Doppler shifts, projected speed and speaker boundaries.
+
 ## 1.5 · 19 December 2026 · Guided readings, display settings and Windows download
 
 - Guided study displays the latest detection, mean and peak radial speed, active time and signed radial displacement. The 50-trial protocol reveals the result after the decision. Previous saved attempts can be inspected without replaying the WAV.

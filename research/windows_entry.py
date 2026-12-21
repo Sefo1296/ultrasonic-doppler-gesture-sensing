@@ -74,12 +74,16 @@ def verify():
         assert "1 of 4" in review.summary.text()
         assert review.curves[0].getData()[0].size > 10
         w.nav.button(5).click()
+        w.velocity.setYRange(0, 0.8, padding=0)
         for tile in w.display.choices.buttons():
             # Exercise the visual changes without writing user preferences.
             tile.setChecked(True)
             w.apply_display()
             app.processEvents()
             assert w.colors == tile.scheme and tile.height() >= 140
+            axis = w.velocity.getAxis("left")
+            assert axis.autoSIPrefixScale * axis.scale == 1.0
+            assert w.pages.currentWidget().horizontalScrollBar().maximum() == 0
         for i in range(len(SOURCES)):
             w.nav.button(i).click()
             app.processEvents()

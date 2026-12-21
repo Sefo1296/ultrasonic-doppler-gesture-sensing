@@ -85,7 +85,40 @@ GRAPHITE = Colors(
     "#204b3e",
     True,
 )
-THEMES = {c.name: c for c in (CREAM, SAGE, GRAPHITE)}
+ROSE = Colors(
+    "Rose",
+    "#f6e7e5",
+    "#fff9f7",
+    "#38212c",
+    "#694c58",
+    "#146158",
+    "#952850",
+    "#66409a",
+    "#90381d",
+    "#ad8d96",
+    "#f5d6df",
+    "#e4c7cd",
+    "#f3e1e5",
+    "#d9eee5",
+)
+DUSK = Colors(
+    "Dusk",
+    "#20182a",
+    "#32243e",
+    "#fff6e9",
+    "#d8c8df",
+    "#c1e89e",
+    "#ffb98b",
+    "#d8b4ff",
+    "#ffc2bf",
+    "#9983a4",
+    "#5e3b4a",
+    "#5d4868",
+    "#42314f",
+    "#344336",
+    True,
+)
+THEMES = {c.name: c for c in (CREAM, SAGE, GRAPHITE, ROSE, DUSK)}
 
 
 def colors(widget):
@@ -120,6 +153,9 @@ def plot_axes(plot, unit, time_label=None, c=CREAM):
         plot.setLabel("bottom", time_label, color=c.muted)
     for side in ("left", "bottom"):
         axis = plot.getAxis(side)
+        # Pyqtgraph 0.14 recalculates the prefix even when disabling it.
+        # An empty range keeps fixed labels (m/s, Hz, s) and ticks in sync.
+        axis.setSIPrefixEnableRanges(())
         axis.enableAutoSIPrefix(False)
         axis.setTextPen(c.muted)
         axis.setPen(c.grid)
@@ -133,6 +169,11 @@ def stylesheet(c):
     faint = "#a6a7a8" if c.dark else "#796d5d"
     hover = "#ffbe9b" if c.dark else "#873317"
     pressed = "#ed9462" if c.dark else "#662510"
+    if c in (ROSE, DUSK):
+        accent = G.QColor(c.right)
+        hover = accent.lighter(110).name() if c.dark else accent.darker(117).name()
+        pressed = accent.lighter(124).name() if c.dark else accent.darker(138).name()
+        faint = c.muted
     variant = "-dark" if c.dark else ""
     return f"""
 QWidget {{background:{c.canvas}; color:{c.ink}; font:14px 'Segoe UI';

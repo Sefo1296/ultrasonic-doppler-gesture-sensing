@@ -14,17 +14,25 @@ Extract the whole ZIP to a writable folder, then open **Doppler Studio.exe**. No
 
 For an offline presentation, open [docs/index.html](docs/index.html) in a local checkout. The simulator illustrates the slide controls without using a microphone or camera. The desktop download and external links require internet access.
 
+## Offline slide presentation
+
+Open [Doppler Studio – Pitch](docs/Doppler%20Studio%20-%20Pitch.html) from disk in a desktop browser. All 13 slides, illustrations, results and speaker notes are inside the HTML file. The final QR code and link open the public project site.
+
+Use **F** for full screen, arrow keys or Space to present, **P** for a separate presenter window, **N** for notes, **G** to jump to a slide and **M** to toggle motion. On a single projector, notes opened with **N** are visible to the audience. Use an extended display for private notes. The presentation simulates the gestures without accessing audio.
+
+Rebuild with `python research/pitch/build.py` using the included screenshots and aggregate results. With the Studio dependencies installed, `python research/pitch/capture.py` can recreate the screenshots using synthetic replay.
+
 ## Display settings
 
-Open **Settings** or press **Ctrl+,**. Choose Cream, Sage or Graphite, toggle the chart grid, and adjust interface animations. Changes apply immediately and persist in `.local/display.json`. **Restore display defaults** selects Cream, shows the grid and follows the system motion setting. Microphone consent stays separate.
+Open **Settings** or press **Ctrl+,**. The 1.5.1 source and local builds offer Cream, Sage, Graphite, Rose and Dusk. The original 1.5 release offers the first three. Switch themes, toggle the chart grid or adjust interface animations. Changes apply immediately and persist in `.local/display.json`. **Restore display defaults** selects Cream, shows the grid and follows the system motion setting. Microphone consent stays separate.
 
-![Display settings with three themes](docs/screens/v1.5/settings.png)
+![Display settings with five themes](docs/screens/v1.5.1/settings.png)
 
-[Graphite monitor](docs/screens/v1.5/graphite.png) · [Sage study view](docs/screens/v1.5/sage.png)
+[Dusk monitor](docs/screens/v1.5.1/monitor.png) · [Rose study view](docs/screens/v1.5.1/guided.png) · [Graphite monitor](docs/screens/v1.5/graphite.png) · [Sage study view](docs/screens/v1.5/sage.png)
 
 ## Run from source or a private research build
 
-The private build includes locally fitted classifiers and uses the **v1.1 signal engine, model files and results paths**. It opens directly from `dist\v1.5\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+The private build includes locally fitted classifiers and uses the **v1.1 signal engine, model files and results paths**. It opens directly from `dist\v1.5.1\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
 
 From the repository root in PowerShell, use the command below after [setup](#clean-setup-and-cli). Both launchers start with audio off.
 

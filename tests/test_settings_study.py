@@ -153,6 +153,8 @@ def test_change_display_preserves_state_and_persists(window):
         button.click()
         W.QApplication.processEvents()
         assert button.height() >= 140 and button.isVisible()
+        assert w.pages.currentWidget().horizontalScrollBar().maximum() == 0
+        assert preferences(desktop.DISPLAY)["theme"] == theme.name
         assert w.colors == theme and w.pages.currentIndex() == 5
         assert w.lcurve.opts["pen"].color().name() == theme.left
         assert w.rcurve.opts["pen"].color().name() == theme.right
@@ -169,7 +171,7 @@ def test_change_display_preserves_state_and_persists(window):
     assert set(json.loads(desktop.DISPLAY.read_text())) == {"motion", "grid", "theme"}
     other = desktop.Studio()
     try:
-        assert not other.grid_visible and other.colors.name == "Graphite"
+        assert not other.grid_visible and other.colors == w.colors
         assert other.motion.isChecked() == w.motion.isChecked()
         assert not other.consent.isChecked() and not other.arm.isChecked()
         assert not desktop.PROFILE.exists()
@@ -214,3 +216,16 @@ def test_open_stored_study_without_switching_session(window, monkeypatch, tmp_pa
     assert any("1 / 1 exact" in text for text in shown)
     assert w.folder is None and w.pending is None
     assert (study.RUNS / "smoke" / other.name / "metrics.json").exists()
+
+
+def test_theme_change_keeps_fractional_speed_in_metres_per_second(window):
+    w = window
+    w.velocity.setYRange(0, 0.8, padding=0)
+    W.QApplication.processEvents()
+    axis = w.velocity.getAxis("left")
+    for tile in w.display.choices.buttons():
+        tile.click()
+        W.QApplication.processEvents()
+        assert axis.labelText == "m/s"
+        assert axis.autoSIPrefixScale * axis.scale == 1.0
+        assert axis.tickStrings([0.8], axis.autoSIPrefixScale * axis.scale, 0.2) == ["0.8"]

@@ -45,7 +45,7 @@ class ThemeChoice(W.QPushButton):
         self.setCheckable(True)
         self.setAccessibleName(f"{scheme.name} theme")
         self.setObjectName("themeChoice")
-        self.setMinimumWidth(205)
+        self.setMinimumWidth(161)
         self.setStyleSheet(
             "QPushButton#themeChoice { min-height:145px; max-height:145px; padding:0; }"
         )
@@ -88,7 +88,7 @@ class ThemeChoice(W.QPushButton):
                 p.drawText(
                     C.QRectF(0, 101, w - 20, 30),
                     C.Qt.AlignRight | C.Qt.AlignVCenter,
-                    "✓  Selected",
+                    "✓  Selected" if w >= 190 else "✓",
                 )
             if self.hasFocus() or self.underMouse():
                 p.setBrush(C.Qt.NoBrush)
@@ -113,7 +113,7 @@ class DisplaySettings(W.QWidget):
         self.grid = W.QCheckBox("Show plot grid")
         self.grid.setChecked(pref.get("grid", True))
         self.choices = W.QButtonGroup(self)
-        tiles = box(space=14)
+        tiles = box(space=10)
         for i, theme in enumerate(THEMES.values()):
             tile = ThemeChoice(theme)
             self.choices.addButton(tile, i)

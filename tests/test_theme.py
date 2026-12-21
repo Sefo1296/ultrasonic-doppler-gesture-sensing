@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QApplication
 
 from ultrasonic.app import Studio
-from ultrasonic.theme import CANVAS, CLAY, ICONS, INK, MUTED, PAPER, PINE, PLUM, WARNING
+from ultrasonic.theme import ICONS, THEMES
 
 
 def luminance(value):
@@ -17,10 +17,18 @@ def luminance(value):
 
 
 def test_readout_contrast():
-    for background in (PAPER, CANVAS):
-        for ink in (INK, MUTED, PINE, CLAY, PLUM, WARNING):
-            ratio = (luminance(background) + 0.05) / (luminance(ink) + 0.05)
-            assert ratio >= 4.5, (background, ink, ratio)
+    assert set(THEMES) == {"Cream", "Sage", "Graphite", "Rose", "Dusk"}
+    for c in THEMES.values():
+        pairs = [
+            (bg, ink)
+            for bg in (c.paper, c.canvas)
+            for ink in (c.ink, c.muted, c.left, c.right, c.speed, c.warning)
+        ]
+        pairs.extend([(c.selection, c.ink), (c.success, c.left)])
+        for bg, ink in pairs:
+            low, high = sorted((luminance(bg), luminance(ink)))
+            ratio = (high + 0.05) / (low + 0.05)
+            assert ratio >= 4.5, (c.name, bg, ink, ratio)
 
 
 def test_monitor_keys_and_controls(monkeypatch):

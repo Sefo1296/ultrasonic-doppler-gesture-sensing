@@ -74,7 +74,7 @@ class Worker(C.QThread):
 class Studio(W.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Doppler Studio   •   1.5   /   Acoustic gesture sensing")
+        self.setWindowTitle("Doppler Studio   •   1.5.1   /   Acoustic gesture sensing")
         self.motion = motion_setting()
         self.display = DisplaySettings(DISPLAY, self.motion)
         self.colors = self.display.scheme
