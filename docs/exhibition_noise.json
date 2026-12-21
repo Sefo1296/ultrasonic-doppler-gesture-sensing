@@ -1,0 +1,58 @@
+{
+  "original": {
+    "trials": 27,
+    "correct": 22,
+    "changed_from_original": 0,
+    "extra_before_cue": 2,
+    "idle_with_event": 0,
+    "multiple": 4
+  },
+  "150-7500 Hz, 0.05 RMS": {
+    "trials": 27,
+    "correct": 22,
+    "changed_from_original": 2,
+    "extra_before_cue": 2,
+    "idle_with_event": 0,
+    "multiple": 3
+  },
+  "wideband, 0.05 RMS": {
+    "trials": 27,
+    "correct": 0,
+    "changed_from_original": 27,
+    "extra_before_cue": 0,
+    "idle_with_event": 0,
+    "multiple": 0
+  },
+  "18.1-19.4 kHz, 0.05 RMS": {
+    "trials": 27,
+    "correct": 0,
+    "changed_from_original": 27,
+    "extra_before_cue": 0,
+    "idle_with_event": 0,
+    "multiple": 0
+  },
+  "150-7500 Hz, 0.40 RMS and hard clipping": {
+    "trials": 27,
+    "correct": 0,
+    "changed_from_original": 27,
+    "extra_before_cue": 0,
+    "idle_with_event": 0,
+    "multiple": 0
+  },
+  "18.1-19.4 kHz, 0.01 RMS from 2 s onward": {
+    "trials": 27,
+    "correct": 1,
+    "changed_from_original": 22,
+    "extra_before_cue": 12,
+    "idle_with_event": 2,
+    "multiple": 13
+  },
+  "18.1-19.4 kHz, 0.01 RMS throughout": {
+    "trials": 27,
+    "correct": 0,
+    "changed_from_original": 27,
+    "extra_before_cue": 0,
+    "idle_with_event": 0,
+    "multiple": 0
+  }
+}

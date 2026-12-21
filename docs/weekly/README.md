@@ -1,6 +1,6 @@
 # Weekly progress reports
 
-[Final engineering report 1.0](../Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.0.pdf) · [Progress archive 0.8](../Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf) · [Back to Doppler Studio](../../README.md)
+[Final engineering report 1.1](../Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.1.pdf) · [Progress archive 0.8](../Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf) · [Back to Doppler Studio](../../README.md)
 
 The series follows the project from the first tone sweep to the Windows desktop. Reports 1–7 preserve the original PDFs. Reports 8–11 divide the December work by topic. Their evidence dates distinguish older recordings from the later analysis. The report numbers indicate reading order.
 
@@ -20,7 +20,7 @@ The series follows the project from the first tone sweep to the Windows desktop.
 
 ## Final engineering report
 
-The [28-page final edition](../Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.0.pdf) covers the Studio 1.5 release. It draws on the archived 0.8 figures, three public Studio 1.5 screenshots, [paired replay](../final_replay.json) and [24 model comparisons](../final_comparison.json). The [PDF generator](../../research/final_report.py) uses public inputs only. It leaves the progress reports unchanged.
+The [29-page final edition](../Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.1.pdf) covers the Studio 1.5.1 release and the [simulated interference experiment](../exhibition_noise.json). It draws on the archived 0.8 figures, three public Studio 1.5 screenshots, [paired replay](../final_replay.json) and [24 model comparisons](../final_comparison.json). The [PDF generator](../../research/final_report.py) uses public inputs only. It leaves the progress reports unchanged.
 
 Run these commands from the repository root on Windows with Calibri and Georgia installed.
 

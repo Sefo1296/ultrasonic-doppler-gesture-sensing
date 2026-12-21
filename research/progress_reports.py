@@ -48,6 +48,8 @@ def fonts():
 class Page:
     """Top-down coordinates in points. Abort if a text row would overflow."""
 
+    justify = False
+
     def __init__(self, stream, title):
         self.c = Canvas(stream, pagesize=A4, invariant=1, pageCompression=1)
         self.c.setTitle(title)
@@ -94,10 +96,20 @@ class Page:
         self.y += 19
 
     def para(self, s, size=11.3, lead=15.1, color=INK, font=BODY, gap=10):
-        for line in simpleSplit(s, font, size, WIDTH):
-            self.text(X, self.y + size, line, font, size, color)
-            self.y += lead
-        self.y += gap
+        lines = simpleSplit(s, font, size, WIDTH)
+        self.paragraph_lines(lines, X, self.y + size, WIDTH, font, size, lead, color)
+        self.y += len(lines) * lead + gap
+
+    def paragraph_lines(self, lines, x, y, width, font, size, lead, color):
+        for index, line in enumerate(lines):
+            baseline = y + index * lead
+            if not self.justify or index == len(lines) - 1 or " " not in line:
+                self.text(x, baseline, line, font, size, color)
+                continue
+            remaining = width - pdfmetrics.stringWidth(line, font, size)
+            self.c.setFont(font, size)
+            self.c.setFillColor(HexColor(color))
+            self.c.drawString(x, H - baseline, line, wordSpace=remaining / line.count(" "))
 
     def note(self, s):
         self.para(s, 9.6, 12.6, FADE, ITALIC, 11)
@@ -141,8 +153,7 @@ class Page:
         self.rect(X, self.y, WIDTH, height, PALE)
         self.rect(X, self.y, 3, height, CLAY)
         self.text(X + 16, self.y + 18, title, BOLD, 10, CLAY)
-        for i, line in enumerate(lines):
-            self.text(X + 16, self.y + 35 + i * 15, line, BODY, 11.2)
+        self.paragraph_lines(lines, X + 16, self.y + 35, WIDTH - 32, BODY, 11.2, 15, INK)
         self.y += height + 13
 
     def image(self, picture, width, caption):

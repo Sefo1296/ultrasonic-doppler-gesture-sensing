@@ -17,12 +17,12 @@ from progress_reports import (
     PINE, PROJECT, Page, R, REPO, TEAM, W, WHITE, WIDTH, X, fonts,
 )
 
-OUT = DOCS / "Ultrasonic Doppler Gesture Sensing - Final Report 1.0.pdf"
+OUT = DOCS / "Ultrasonic Doppler Gesture Sensing - Final Report 1.1.pdf"
 DATA = json.loads((DOCS / "final_replay.json").read_text())
 TAG = REPO + "/blob/v1.5.0/"
 TREE = REPO + "/tree/v1.5.0/"
-DATE = "20 December 2026"
-PAGES = 28
+DATE = "21 December 2026"
+PAGES = 29
 DEEP = "#123F35"
 MINT = "#DBEDE2"
 RUST = "#F8E0CE"
@@ -45,12 +45,14 @@ def figures():
 
 
 class Report(Page):
+    justify = True
+
     def __init__(self, stream):
-        super().__init__(stream, PROJECT + " | Final engineering report 1.0")
-        self.c.setSubject("Doppler Studio 1.5 | Signal processing, recognition and development evaluation")
+        super().__init__(stream, PROJECT + " | Final engineering report 1.1")
+        self.c.setSubject("Doppler Studio 1.5.1 | Signal processing, recognition and development evaluation")
         self.c.setCreator("Doppler Studio research team")
         self.c.setViewerPreference("DisplayDocTitle", "true")
-        self.c.setDateFormatter(lambda *_: "D:20261220")
+        self.c.setDateFormatter(lambda *_: "D:20261221")
         self.c.showOutline()
         self.art = figures()
         self.n = 0
@@ -69,13 +71,13 @@ class Report(Page):
     def start(self, section, title, intro):
         self.new(title)
         self.text(X, 33, PROJECT.upper(), BOLD, 9, INK)
-        self.text(R, 33, "FINAL REPORT     /     1.0", BOLD, 9, CLAY, True)
+        self.text(R, 33, "FINAL REPORT     /     1.1", BOLD, 9, CLAY, True)
         self.rule(42)
         self.rect(X, 61, 15, 3, CLAY)
         self.text(X+22, 66, section.upper(), BOLD, 10, PINE)
         self.text(X, 101, title, DISPLAY, 21)
         self.rule(795)
-        self.text(X, 812, "DOPPLER STUDIO 1.5     /     " + DATE.upper(), BODY, 9, FADE)
+        self.text(X, 812, "DOPPLER STUDIO 1.5.1     /     " + DATE.upper(), BODY, 9, FADE)
         self.text(R-64, 812, "CONTENTS", BOLD, 9, PINE, True)
         self.go(3, 799, 818, R-123, R-61)
         self.text(R, 812, f"{self.n:02}    /    {PAGES}", BOLD, 9, INK, True)
@@ -125,21 +127,24 @@ def opening(p):
     p.rect(0, 0, W, H, MILK)
     p.rect(X, 48, 24, 4, CLAY)
     p.text(X+34, 54, "ELECTRONICS AND COMMUNICATION ENGINEERING", BOLD, 10, PINE)
-    p.text(R, 54, "FINAL REPORT    /    1.0", BOLD, 10, CLAY, True)
+    p.text(R, 54, "FINAL REPORT    /    1.1", BOLD, 10, CLAY, True)
     p.text(X, 135, "Ultrasonic Doppler", DISPLAY, 39, DEEP)
     p.text(X, 182, "Gesture Sensing", DISPLAY, 39, DEEP)
     p.y = 213
-    p.para("Recognizing hand movements with two laptop speakers and four microphone channels", 16, 20, INK, gap=22)
+    p.para("Hand gesture recognition with laptop speakers and microphones", 16, 20, INK, gap=42)
     p.image(p.art[12], WIDTH, "Hand motion around a 19 kHz carrier. Recorded on the project laptop, 15 October 2026.")
     p.y = 505
     p.rect(X, p.y, WIDTH, 93, DEEP)
-    p.text(X+17, p.y+24, "DOPPLER STUDIO 1.5     /     RECOGNITION ENGINE 1.1", BOLD, 10, MINT)
+    p.text(X+17, p.y+24, "DOPPLER STUDIO 1.5.1     /     RECOGNITION ENGINE 1.1", BOLD, 10, MINT)
     p.text(X+17, p.y+51, "Without a start cue, the signal detector matched 18 of 27 trials.", BOLD, 12.7, WHITE)
     p.text(X+17, p.y+71, "The private classifier matched 22 on the same recordings.", BOLD, 12.7, WHITE)
-    p.text(X, 659, "PROJECT TEAM", BOLD, 10, CLAY)
-    p.text(X, 684, TEAM, BOLD, 13.7, INK)
+    p.text(X, 628, "EEC5508    Selected Topics in Applied Signal Processing", BOLD, 16, DEEP)
+    p.text(X, 650, "Arab Academy for Science, Technology and Maritime Transport", BODY, 11.6, INK)
+    p.text(X, 679, "PROJECT TEAM", BOLD, 10, CLAY)
+    p.text(X, 699, TEAM, BOLD, 13.7, INK)
+    p.text(X, 728, "Supervised by Dr. Hesham Fahmy and Eng. Eyad Osama", BOLD, 12.3, PINE)
     p.rule(752)
-    p.text(X, 775, "10 OCTOBER – 20 DECEMBER 2026", BOLD, 10, FADE)
+    p.text(X, 775, "10 OCTOBER – 21 DECEMBER 2026", BOLD, 10, FADE)
     p.text(R, 775, "READ THE REPORT   ›", BOLD, 10, PINE, True)
     p.go(2, 754, 789, R-134, R)
     p.y = 778
@@ -166,7 +171,7 @@ def opening(p):
         ("01    /    ACOUSTIC DESIGN", [(4, "Research questions and development history", 4), (5, "Hardware, carrier response and the Doppler effect", 6), (7, "Microphone evidence and two-speaker geometry", 8)]),
         ("02    /    RECOGNITION AND MEASUREMENT", [(9, "From the audio stream to an event", 9), (10, "Recording cohorts, scoring and model design", 11), (12, "Slow movement, speed and displacement", 13), (14, "Why direction changes at the edge", 14)]),
         ("03    /    EXPERIMENTAL RESULTS", [(15, "Baseline reproduction and 24 model comparisons", 16), (17, "Guided and uncued confusion matrices", 18), (19, "Transfer learning and generated stress tests", 20)]),
-        ("04    /    APPLICATION AND CONCLUSIONS", [(21, "Workspace, guided readings and slide commands", 23), (24, "Software verification and release contents", 24), (25, "Limitations, independent testing and conclusions", 26), (27, "Reproduction, evidence and references", 28)]),
+        ("04    /    APPLICATION AND CONCLUSIONS", [(21, "Workspace, guided readings and slide commands", 23), (24, "Software verification and release contents", 24), (25, "Limitations, independent testing and conclusions", 26), (27, "Reproduction, evidence and references", 28), (29, "Exhibition setup and simulated interference", 29)]),
     ]:
         p.text(X, p.y+13, section, BOLD, 10, PINE)
         p.y += 23
@@ -177,7 +182,7 @@ def opening(p):
             p.go(page, p.y, p.y+26)
             p.y += 27
         p.y += 11
-    p.note("Report 1.0 covers the Studio 1.5 release. The 54-page progress report and all eleven weekly reports remain available as historical records through the links on page 28.")
+    p.note("Report 1.1 covers Studio 1.5.1. The 54-page progress report and all eleven weekly reports remain available as historical records through the links on page 28.")
 
 
 def acoustics(p):
@@ -471,7 +476,7 @@ def results(p):
 
 
 def application(p):
-    p.start("04    /    Doppler Studio 1.5", "Reading the desktop",
+    p.start("04    /    Doppler Studio 1.5.1", "Reading the desktop",
             "The public Windows edition runs the signal detector with no trained model. The private research edition can add a classifier. Both open with the audio stream off.")
     p.screen("monitor", "Figure 9. Studio 1.5 Monitor during silent synthetic replay. The display shows live activity separately from the last completed event. This screen uses the signal-only decision.")
     p.h("Follow the current event")
@@ -479,7 +484,7 @@ def application(p):
     p.h("Inspect the decision")
     p.para("Stop the stream and open Review. Search with Ctrl+F for a direction or event number. Compare the final label, decision source, signed shifts and speed. In the research build, the original model vote remains visible even when phase evidence changes the decision.")
     p.h("Set up the display")
-    p.para("Settings opens with Ctrl+comma. Cream, Sage and Graphite change the workspace palette. Grid visibility and animation preferences are saved locally. These choices leave the acoustic thresholds and the separate audio permissions unchanged.")
+    p.para("Settings opens with Ctrl+comma. Studio 1.5.1 offers Cream, Sage, Graphite, Rose and Dusk. Grid visibility and animation preferences are saved locally. These choices leave the acoustic thresholds and the separate audio permissions unchanged.")
     p.note("The public ZIP includes the illustrated Studio Guide.html beside Doppler Studio.exe. See page 27 for package verification and the source workflow.")
 
     p.start("04    /    Guided study", "Separating targets from readings",
@@ -562,17 +567,17 @@ def application(p):
     p.h("The engineering contribution")
     p.para("The application separates acoustic detection, optional classification, measurement and command handling. The separation lets a presenter return to center without reversing a slide and lets an investigator inspect the return stroke afterwards.")
     p.para("A phase-based estimate extends sensitivity on controlled slow signals. The public release also makes the main limits visible. Weak echoes can disappear, the speaker boundary can change a sign pair and a projected displacement can differ from total travel.")
-    p.panel("FINAL ASSESSMENT", "Studio 1.5 is ready for a supervised demonstration and further data collection. The evidence supports feasibility on the studied laptop. It does not establish a general live recognition rate or calibrated hand tracking.")
-    p.citation("Open the Windows release and illustrated guide package", REPO+"/releases/tag/v1.5.0",
+    p.panel("FINAL ASSESSMENT", "Studio 1.5.1 is ready for a supervised demonstration and further data collection. The evidence supports feasibility on the studied laptop. It does not establish a general live recognition rate or calibrated hand tracking.")
+    p.citation("Open the Windows release and illustrated guide package", REPO+"/releases/tag/v1.5.1",
                "Download the signal-only archive. Extract it fully and open Doppler Studio.exe. The silent demo is the recommended first check.")
 
 
 def references(p):
     p.start("Appendix    /    Reproduction", "Reproducing the evidence",
-            "Report 1.0 describes Studio 1.5 at tag v1.5.0, commit 15ae9c1. The paired replay and report scripts accompany this edition on the main branch. The recognition engine remains at 1.1.")
+            "Report 1.1 covers Studio 1.5.1 at tag v1.5.1, commit 55432e6. The paired replay and report scripts accompany this edition on the main branch. The recognition engine remains at 1.1.")
     p.h("Public Windows package")
-    p.para("The archive Doppler-Studio-Signal-Windows-x64-v1.5.zip contains 100,234,261 bytes. Compare the SHA-256 digest of the downloaded ZIP with the value below. Use a writable directory and keep the executable beside its supporting files.")
-    p.para("b4d28854926fe15fe843dc8fb49a4c3f9eb516c0cbeedc71546a0b8528528e6d", 10.7, 15, PINE, BOLD)
+    p.para("The archive Doppler-Studio-Signal-Windows-x64-v1.5.1.zip contains 103,503,824 bytes. Compare the SHA-256 digest of the downloaded ZIP with the value below. Use a writable directory and keep the executable beside its supporting files.")
+    p.para("23ac2f0024f33ef374f941a8a868a6cfe03774ac383b2a9dc301818b7206577c", 10.7, 15, PINE, BOLD)
     p.h("Checks available in a public checkout")
     p.table([
         ["Task", "Command from the repository root"],
@@ -586,7 +591,7 @@ def references(p):
     p.para("With authorized access to the original guided archive and the frozen event forest, run research/final_replay.py in the Studio environment. It creates a fresh engine for each file and prints aggregate counts, confusion matrices and paired matches. It performs no fitting.")
     p.para("The --comparison option reads the saved session and guided metrics for the 24 models. The published JSON files contain only aggregate results. Rebuilding this PDF needs neither recordings nor trained parameters.")
     p.citation("Report source and build instructions", REPO+"/blob/main/docs/weekly/README.md",
-               "The generator reads the public progress archive, the Studio 1.5 screenshots and both aggregate tables. The document uses Calibri and Georgia on Windows.")
+               "The generator reads the public progress archive, the Studio 1.5 screenshots and the aggregate tables. The document uses Calibri and Georgia on Windows.")
     p.citation("Paired replay script", REPO+"/blob/main/research/final_replay.py",
                "Use the report edition’s source with the unchanged 1.1 engine. The default private classifier is event_weak68_RF. Its deployment digest is recorded in the model card [D].")
     p.note("The silent demonstration and public test suite do not reproduce experiments that require the private datasets. No student recordings or model files accompany the public report.")
@@ -625,11 +630,41 @@ def references(p):
                "The chronological record from feasibility testing through desktop verification.")
 
 
+def exhibition(p):
+    p.start("Appendix    /    Exhibition", "How noise affects gesture detection",
+            "We added synthetic noise to copies of the 27 development recordings and ran the private event classifier without a start cue. The experiment measures sensitivity to interference in recorded signals. The exhibition hall still needs a live test.")
+    p.h("Exact matches under simulated interference")
+    noise = json.loads((DOCS / "exhibition_noise.json").read_text())
+    rows = [["Added noise", "RMS", "Correct", "Changed"]]
+    for key, name, level in [
+        ("original", "Original audio", "0"),
+        ("150-7500 Hz, 0.05 RMS", "150 Hz to 7.5 kHz", "0.05"),
+        ("wideband, 0.05 RMS", "Broadband", "0.05"),
+        ("18.1-19.4 kHz, 0.05 RMS", "18.1 to 19.4 kHz", "0.05"),
+        ("18.1-19.4 kHz, 0.01 RMS throughout", "18.1 to 19.4 kHz throughout", "0.01"),
+        ("18.1-19.4 kHz, 0.01 RMS from 2 s onward", "18.1 to 19.4 kHz starting at 2 seconds", "0.01"),
+        ("150-7500 Hz, 0.40 RMS and hard clipping", "150 Hz to 7.5 kHz with hard clipping", "0.40"),
+    ]:
+        row = noise[key]
+        assert row["trials"] == 27
+        rows.append([name, level, f"{row['correct']}/27", f"{row['changed_from_original']}/27"])
+    p.table(rows, [.534, .128, .16, .178], 21, 10.5)
+    p.note("RMS denotes the nominal root mean square amplitude of the added noise relative to digital full scale. These levels have no calibrated conversion to room sound pressure. The last column counts predictions that differed from the original replay.")
+    p.h("Why the frequency range matters")
+    p.para("The detector looks for shifts close to 18.5 and 19 kHz. Adding lower-frequency noise left the total at 22 correct trials, although two predictions changed. Strong broadband noise and interference near the carriers reduced the count to zero. The low-frequency clipping test combined higher noise amplitude with hard limiting, so it cannot isolate the effect of clipping.")
+    p.para("When interference began two seconds into the recording, 12 of 27 trials had a detection before the movement cue. This condition shows how a sudden change after calibration can trigger the detector while the hand is still.")
+    p.h("Checking the demonstration laptop")
+    p.para("Studio 1.5.1 adds two themes and corrects the speed axis. The local suite passed 69 tests. The public Windows build completed a silent replay of four gestures in order. The separate exhibition launcher checks signal quality and unwanted activity for 12 seconds before a demonstration.")
+    p.panel("ON SITE", "Keep the keyboard area clear during the room check. If reception is weak or the input clips, move away from loudspeakers and repeat the check. Then try all four gestures. If the room remains unstable, identify the demonstration as a replay and use the recorded example.")
+    p.citation("Interference experiment and reproducible settings", REPO+"/blob/main/research/exhibition_noise.py",
+               "The script uses a fixed random seed for each recording. Repeating the analysis requires local access to the approved recordings and fitted model.")
+
+
 def build():
     fonts()
     stream = BytesIO()
     p = Report(stream)
-    for chapter in (opening, acoustics, methods, results, application, references):
+    for chapter in (opening, acoustics, methods, results, application, references, exhibition):
         chapter(p)
     assert p.n == PAGES
     p.finish(p.n)

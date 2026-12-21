@@ -1,18 +1,26 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**[Explore the interactive demo](https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/)** · **[Download Doppler Studio 1.5 for Windows x64](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/download/v1.5.0/Doppler-Studio-Signal-Windows-x64-v1.5.zip)** · [Release notes and SHA-256 checksum](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/tag/v1.5.0)
+**[Explore the interactive demo](https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/)** · **[Download Doppler Studio 1.5.1 for Windows x64](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/download/v1.5.1/Doppler-Studio-Signal-Windows-x64-v1.5.1.zip)** · [Release notes and SHA-256 checksum](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/tag/v1.5.1)
 
 Extract the whole ZIP to a writable folder, then open **Doppler Studio.exe**. No Python installation is required. Choose **Play silent demo** for a device-free first run. An illustrated offline guide is included. The public edition uses signal processing and includes no trained models, recordings, benchmark outputs or personal settings.
 
-**Doppler Studio v1.5** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**Doppler Studio v1.5.1** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
-**[Final engineering report 1.0 · 28 pages](docs/Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.0.pdf)** · [Progress archive v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf) · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
+**[Final engineering report 1.1 · 29 pages](docs/Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.1.pdf)** · [Progress archive v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf) · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
 
 [Recognition results (engine 1.1)](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
 ![Doppler Studio home and gesture workspace](docs/screens/v1.5/welcome.png)
 
 For an offline presentation, open [docs/index.html](docs/index.html) in a local checkout. The simulator illustrates the slide controls without using a microphone or camera. The desktop download and external links require internet access.
+
+## Engineering Projects Exhibition
+
+[Print the A0 poster](docs/Doppler%20Studio%20-%20Exhibition%20A0.pdf) · [View the presentation](https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/Doppler%20Studio%20-%20Pitch.html)
+
+After setting up the source environment, run `./.venv-studio/Scripts/python.exe research/exhibition.py` on Windows. In Devices, select the laptop endpoints, confirm audio access and choose **Check room (12 s)**. Keep hands away from the keyboard. The check looks for unstable tones, clipping, stream gaps and motion while still. It saves no audio. Test the four gestures separately before enabling slide actions.
+
+The public checkout uses signal processing and a synthetic replay. On the research laptop, the local model and recorded swipe are available separately. The [noise experiment](research/exhibition_noise.py) requires the authorized local recordings and classifier. Its [aggregate results](docs/exhibition_noise.json) describe simulated interference on development recordings.
 
 ## Offline slide presentation
 
@@ -24,7 +32,7 @@ Rebuild with `python research/pitch/build.py` using the included screenshots and
 
 ## Display settings
 
-Open **Settings** or press **Ctrl+,**. The 1.5.1 source and local builds offer Cream, Sage, Graphite, Rose and Dusk. The original 1.5 release offers the first three. Switch themes, toggle the chart grid or adjust interface animations. Changes apply immediately and persist in `.local/display.json`. **Restore display defaults** selects Cream, shows the grid and follows the system motion setting. Microphone consent stays separate.
+Open **Settings** or press **Ctrl+,**. Version 1.5.1 offers Cream, Sage, Graphite, Rose and Dusk. The original 1.5 release offers the first three. Switch themes, toggle the chart grid or adjust interface animations. Changes apply immediately and persist in `.local/display.json`. **Restore display defaults** selects Cream, shows the grid and follows the system motion setting. Microphone consent stays separate.
 
 ![Display settings with five themes](docs/screens/v1.5.1/settings.png)
 
