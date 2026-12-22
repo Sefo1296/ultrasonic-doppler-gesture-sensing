@@ -1,6 +1,6 @@
 # Ultrasonic Doppler Gesture Sensing
 
-**[Explore the interactive demo](https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/)** · **[Download Doppler Studio 1.5.1 for Windows x64](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/download/v1.5.1/Doppler-Studio-Signal-Windows-x64-v1.5.1.zip)** · [Release notes and SHA-256 checksum](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/tag/v1.5.1)
+**[Explore the interactive demo](https://sefo1296.github.io/ultrasonic-doppler-gesture-sensing/)** · **[Download Doppler Studio 1.7.0 for Windows x64](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/download/v1.7.0/Doppler-Studio-Signal-Windows-x64-v1.7.0.zip)** · [Release notes and SHA-256 checksum](https://github.com/Sefo1296/ultrasonic-doppler-gesture-sensing/releases/tag/v1.7.0)
 
 Extract the whole ZIP to a writable folder, then open **Doppler Studio.exe**. No Python installation is required. Choose **Play silent demo** for a device-free first run. An illustrated offline guide is included. The public edition uses signal processing and includes no trained models, recordings, benchmark outputs or personal settings.
 
@@ -32,7 +32,7 @@ Rebuild with `python research/pitch/build.py` using the included screenshots and
 
 ## Desktop layouts in Studio 1.7
 
-The private Windows build and source adapt to the space available after display scaling. On narrow windows, the page selector at the top left replaces the tab strip. **Ctrl+1** through **Ctrl+6** switch pages. Charts, settings, and device controls stack vertically where needed. Scroll within a wide table to see additional columns. Pause and Stop stay in the header.
+The Windows app and source build adapt to the space available after display scaling. On narrow windows, the page selector at the top left replaces the tab strip. **Ctrl+1** through **Ctrl+6** switch pages. Charts, settings, and device controls stack vertically where needed. Scroll within a wide table to see additional columns. Pause and Stop stay in the header.
 
 [Compact monitor](docs/screens/v1.7/compact.png) · [Full-screen presentation](docs/screens/v1.7/fullshow.png)
 
@@ -40,7 +40,7 @@ In **Slide demo**, choose **Present** or press **F11**. Use the arrow keys to na
 
 ## Settings and playback
 
-These controls are in the source and private build. The public 1.5.1 download above retains its original five themes and controls.
+The Windows download includes all six themes and signal-only gesture recognition. The model selector and benchmark options depend on the files installed locally.
 
 Open **Settings** with **Ctrl+,**. Expand a section or choose **Expand all**. Changes in Settings and the corresponding task page stay in sync. The Validation section appears when local benchmark data are installed.
 
