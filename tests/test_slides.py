@@ -151,3 +151,23 @@ def test_live_path_with_forest_and_synthetic_audio(panel):
     assert [e.label for e in w.log] == ["RIGHT", "LEFT", "RIGHT"]
     w.ingest(None, [], dict(counts, timestamp=time.monotonic()))
     assert not w.arm.isChecked() and not w.return_gate.expected
+
+
+def test_slide_autoplay_can_resume_from_button_or_gesture(panel):
+    w = panel
+    w.autoplay.click()
+    assert w.slide_timer.isActive() and w.autoplay.text() == "Pause slides"
+    w.advance_slide()
+    w.autoplay.click()
+    w.advance_slide()
+    assert w.slide == 1 and w.autoplay.text() == "Resume slides"
+    w.autoplay.click()
+    w.advance_slide()
+    assert w.slide == 2
+    w.actions["RIGHT"].setCurrentText("Pause")
+    w.dispatch(event("RIGHT"))
+    assert not w.slide_timer.isActive() and w.autoplay.text() == "Resume slides"
+    w.autoplay.click()
+    assert w.slide_timer.isActive()
+    w.stop()
+    assert not w.autoplay.isEnabled() and not w.slide_timer.isActive()

@@ -21,3 +21,12 @@ def windows_offscreen_fonts():
         for name in ("segoeui", "segoeuib", "seguisb", "georgia", "georgiab"):
             QFontDatabase.addApplicationFont(str(directory / f"{name}.ttf"))
     return app
+
+
+@pytest.fixture(autouse=True)
+def isolated_preferences(tmp_path, monkeypatch):
+    """A UI test must never save its settings or slide mappings in the user's profile."""
+    from ultrasonic import app
+
+    monkeypatch.setattr(app, "DISPLAY", tmp_path / "display.json")
+    monkeypatch.setattr(app, "PROFILE", tmp_path / "devices.json")

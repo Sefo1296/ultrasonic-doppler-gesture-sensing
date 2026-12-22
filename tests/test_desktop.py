@@ -42,9 +42,27 @@ def test_replay_and_demo(app, tmp_path):
         wait(app, w)
         assert w.frames and len(w.events) == 4, w.note.text()
         w.pause.click()
-        assert not w.timer.isActive()
+        assert not w.timer.isActive() and w.pause.text() == "Resume"
         w.seek(180)
         assert w.history.rowCount() == 2
+        w.nav.button(5).click()
+        assert w.pause.isVisible()
+        w.display.rate.setCurrentIndex(w.display.rate.findData(0.5))
+        assert not w.timer.isActive() and w.idx == 180
+        w.pause.click()
+        assert w.idx == 180 and w.timer.interval() == 64 and w.timer.isActive()
+        assert w.pause.text() == "Pause"
+        w.display.rate.setCurrentIndex(w.display.rate.findData(2))
+        assert w.timer.interval() == 16 and w.idx == 180
+        w.timeline.triggerAction(W.QAbstractSlider.SliderSingleStepAdd)
+        assert w.idx == 181 and not w.timer.isActive() and w.pause.text() == "Resume"
+        w.pause.click()
+        w.origin -= 30
+        w.tick()
+        assert w.pause.text() == "Replay" and w.history.rowCount() == 4
+        w.pause.click()
+        assert w.idx == 0 and w.history.rowCount() == 0
+        w.nav.button(0).click()
         w.seek(0)
         assert w.history.rowCount() == 0
         w.dispatch(w.events[1])

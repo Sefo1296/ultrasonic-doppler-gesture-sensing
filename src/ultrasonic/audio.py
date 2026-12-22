@@ -119,10 +119,11 @@ class Duplex:
 
 
 def live(settings, engine, stop, notify):
+    offset = engine.next_sample
     with Duplex(*settings) as stream:
         while not stop.is_set():
             i, x, bad = stream.get()
-            ev, frames = engine.feed(x, i, bad)
+            ev, frames = engine.feed(x, offset + i, bad)
             if frames or ev or bad:
                 for e in ev:
                     e.clip = None

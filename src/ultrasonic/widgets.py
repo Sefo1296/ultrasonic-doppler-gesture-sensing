@@ -6,13 +6,16 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
+from .responsive import Caption, PageLayout
 from .theme import CLAY, PAPER, colors
 
 ARROWS = {"LEFT": "←", "RIGHT": "→", "TOWARD": "↑", "AWAY": "↓", "IDLE": "○", "UNKNOWN": "?"}
 
 
 def label(text="", role=""):
-    w = W.QLabel(text)
+    w = Caption(text)
+    if len(text) > 34 or (role in ("large", "cue") and len(text) > 18):
+        w.setWordWrap(True)
     w.setTextFormat(C.Qt.PlainText)
     w.setObjectName(role)
     return w
@@ -27,7 +30,7 @@ def button(text, fn, role=""):
 
 
 def box(*widgets, vertical=False, space=10):
-    layout = W.QVBoxLayout() if vertical else W.QHBoxLayout()
+    layout = PageLayout() if vertical else W.QHBoxLayout()
     layout.setSpacing(space)
     for item in widgets:
         if item is None:
@@ -58,6 +61,8 @@ def grid(headers, n=0):
     w = W.QTableWidget(n, len(headers))
     w.setHorizontalHeaderLabels(headers)
     w.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+    w.horizontalHeader().setMinimumSectionSize(95)
+    w.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
     w.verticalHeader().hide()
     w.setShowGrid(False)
     w.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
@@ -84,12 +89,17 @@ class Schematic(W.QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(380, 190)
+        self.setMinimumSize(240, 190)
 
     def paintEvent(self, event):
         p = G.QPainter(self)
         p.setRenderHint(G.QPainter.Antialiasing)
         w, h = self.width(), self.height()
+        if w < 380:
+            scale = w / 380
+            p.translate(0, (h - 190 * scale) / 2)
+            p.scale(scale, scale)
+            w, h = 380, 190
         p.setPen(G.QPen(G.QColor(colors(self).grid), 2))
         p.setBrush(G.QColor(colors(self).soft))
         tier = self.trial.get("tier") if self.trial else ""
@@ -178,7 +188,7 @@ class WorkspaceMap(W.QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(310, 210)
+        self.setMinimumSize(230, 165)
         self.setAccessibleName("Keep horizontal swipes between the two speakers")
 
     def paintEvent(self, event):
@@ -188,19 +198,11 @@ class WorkspaceMap(W.QWidget):
         scale = min(self.width() / 455, self.height() / 242)
         p.scale(scale, scale)
         p.translate(-225, -120)
-        p.setPen(C.Qt.NoPen)
-        for i in range(7, 451, 14):
-            for j in range(8, 238, 14):
-                p.setBrush(G.QColor(colors(self).edge))
-                p.drawEllipse(C.QPointF(i, j), 1, 1)
         p.setPen(G.QPen(G.QColor(colors(self).grid), 1.5))
         p.setBrush(G.QColor(colors(self).edge))
         p.drawRoundedRect(68, 25, 314, 93, 10, 10)
         p.setBrush(G.QColor(colors(self).soft))
         p.drawRoundedRect(75, 32, 300, 78, 6, 6)
-        for i in range(4):
-            p.setBrush(G.QColor("#776952"))
-            p.drawEllipse(C.QPointF(204 + i * 14, 40), 1.4, 1.4)
         p.setBrush(G.QColor(colors(self).edge))
         p.drawRoundedRect(59, 116, 332, 57, 8, 8)
         p.setPen(C.Qt.NoPen)
@@ -235,7 +237,7 @@ class SlideDiagram(W.QWidget):
     def __init__(self, index):
         super().__init__()
         self.index = index
-        self.setMinimumSize(300, 145)
+        self.setMinimumSize(230, 145)
         self.setAccessibleName({
             1: "Both speaker tones reach each of four microphones",
             2: "Shortening paths raise the pitch, lengthening paths lower it",

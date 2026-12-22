@@ -18,8 +18,6 @@ from ultrasonic.theme import THEMES
 @pytest.fixture
 def window(monkeypatch, tmp_path):
     qt = W.QApplication.instance() or W.QApplication([])
-    monkeypatch.setattr(desktop, "DISPLAY", tmp_path / "display.json")
-    monkeypatch.setattr(desktop, "PROFILE", tmp_path / "devices.json")
     monkeypatch.setattr(desktop.audio, "devices", list)
     monkeypatch.setattr(collect, "ROOT", tmp_path)
     studio = desktop.Studio()
@@ -229,3 +227,132 @@ def test_theme_change_keeps_fractional_speed_in_metres_per_second(window):
         assert axis.labelText == "m/s"
         assert axis.autoSIPrefixScale * axis.scale == 1.0
         assert axis.tickStrings([0.8], axis.autoSIPrefixScale * axis.scale, 0.2) == ["0.8"]
+
+
+def test_settings_sections_sync_and_persist(window):
+    w = window
+    w.nav.button(5).click()
+    d = w.display
+    assert d.sections["Appearance"].body.isVisible()
+    slides = d.sections["Slide controls"]
+    slides.toggle.click()
+    for _ in range(4):
+        W.QApplication.processEvents()
+    area = w.pages.currentWidget()
+    assert slides.body.isVisible()
+    assert slides.mapTo(area.viewport(), slides.rect().bottomLeft()).y() < area.viewport().height()
+    d.expand.click()
+    W.QApplication.processEvents()
+    assert all(s.body.isVisible() for s in d.sections.values())
+    assert area.horizontalScrollBar().maximum() == 0
+    assert d.expand.text() == "Collapse all"
+    d.bindings[w.amp].setValue(0.04)
+    assert w.amp.value() == 0.04
+    w.mics.setCurrentIndex(2)
+    assert d.bindings[w.mics].currentIndex() == 2
+    w.trials.setCurrentIndex(2)
+    assert not d.bindings[w.measures[0]].isEnabled()
+    w.trials.setCurrentIndex(0)
+    assert d.bindings[w.measures[0]].isEnabled()
+    action = d.bindings[w.actions["LEFT"]]
+    action.setCurrentText("Play")
+    action.activated.emit(action.currentIndex())
+    assert w.actions["LEFT"].currentText() == "Play"
+    d.choices.button(5).click()
+    d.span.setCurrentIndex(d.span.findData(20))
+    d.rate.setCurrentIndex(d.rate.findData(0.5))
+    d.expand.click()
+    assert not any(s.body.isVisible() for s in d.sections.values())
+    assert "Play" in slides.summary.text()
+    other = desktop.Studio()
+    try:
+        assert other.colors.name == "Ember"
+        assert other.display.span.currentData() == 20
+        assert other.display.rate.currentData() == 0.5
+        assert other.actions["LEFT"].currentText() == "Play"
+        assert not other.consent.isChecked() and not other.arm.isChecked()
+        other.display.restore_actions()
+        assert "actions" not in preferences(desktop.DISPLAY)
+    finally:
+        other.close()
+
+
+def test_live_pause_restarts_duplex_without_losing_history(window, monkeypatch):
+    from ultrasonic import FS
+    from ultrasonic.spectral import HOP
+
+    w = window
+    samples = synth([(2.1, 0.92, -42, 48)], seconds=5, sweep=True)
+    opened, closed = [], []
+
+    class Duplex:
+        warnings = 1
+        drops = overflow = underflow = pos = 0
+        profile = {"effective_rate": FS}
+
+        def __init__(self, *args):
+            opened.append(args)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            closed.append(True)
+
+        def get(self):
+            time.sleep(0.004)
+            offset = self.pos
+            self.pos += HOP
+            data = samples[offset:self.pos] if self.pos <= len(samples) else samples[-HOP:]
+            return offset, data, False
+
+    def until(done):
+        deadline = time.monotonic() + 8
+        while not done() and time.monotonic() < deadline:
+            W.QApplication.processEvents()
+            time.sleep(0.005)
+        assert done(), w.note.text()
+
+    monkeypatch.setattr(desktop.audio, "Duplex", Duplex)
+    w.model.setCurrentIndex(0)
+    for device, number in [(w.inp, 9), (w.out, 8)]:
+        device.addItem("Test", number)
+        device.setCurrentIndex(1)
+    w.consent.setChecked(True)
+    w.start.click()
+    for n in range(1, 4):
+        until(lambda: len(w.log) == n)
+        assert w.history.rowCount() == n and w.pause.text() == "Pause"
+        w.arm.setChecked(True)
+        w.nav.button(5).click()
+        w.pause.click()
+        until(lambda: w.worker is None)
+        assert w.status.text() == "PAUSED" and w.pause.text() == "Resume"
+        assert not w.arm.isChecked() and w.pause.isEnabled()
+        assert w.save.isEnabled() and w.review_btn.isEnabled()
+        assert not w.model.isEnabled() and not w.display.bindings[w.inp].isEnabled()
+        assert len(opened) == len(closed) == n
+        assert w.info["warnings"] == n and w.info["gaps"] == 0
+        w.route(0)
+        assert w.worker is None and w.mode == "PAUSED"
+        if n == 1:
+            def unavailable(*args):
+                raise RuntimeError("Input occupied")
+
+            monkeypatch.setattr(desktop.audio, "Duplex", unavailable)
+            w.pause.click()
+            until(lambda: w.worker is None)
+            assert "Input occupied" in w.note.text()
+            assert w.pause.text() == "Resume" and w.pause.isEnabled()
+            assert w.mode == "PAUSED" and len(w.log) == 1
+            monkeypatch.setattr(desktop.audio, "Duplex", Duplex)
+        if n < 3:
+            w.pause.click()
+    assert w.info["resumes"] == 2
+    assert [e.id for e in w.log] == [1, 2, 3]
+    assert [e.label for e in w.log] == ["RIGHT"] * 3
+    assert all(a.end < b.start for a, b in zip(w.log, list(w.log)[1:]))
+    assert all(a.sample < b.sample for a, b in zip(w.trace, list(w.trace)[1:]))
+    w.stop()
+    assert w.model.isEnabled() and w.display.bindings[w.inp].isEnabled()
+    assert not w.pause.isEnabled()

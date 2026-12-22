@@ -14,7 +14,7 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
-from . import CLASSES, ROOT, RUNS, audio, collect, models, replay
+from . import CLASSES, FS, ROOT, RUNS, audio, collect, models, replay
 from .data import dump
 from .display import DisplaySettings
 from .dsp import Engine
@@ -26,9 +26,10 @@ from .interactions import (
     motion_setting,
 )
 from .readings import AttemptHistory, TrialReadings, history
+from .responsive import PageLayout, ResponsiveDialog, Row, Stage, Tiles, adapt, scroller
 from .review import Review
 from .slides import QUIET_FRAMES, ReturnGate
-from .spectral import DT
+from .spectral import DT, HOP
 from .theme import palette, plot_axes, stylesheet
 from .widgets import (
     ARROWS,
@@ -49,6 +50,7 @@ from .widgets import (
 PROFILE = ROOT / ".local/devices.json"
 DISPLAY = ROOT / ".local/display.json"
 DEFAULT = "event_weak68_RF"
+CHART_FRAMES = round(20 / DT) + 1
 SOURCES = ["Monitor", "Devices", "Guided study", "Validation", "Slide demo", "Settings"]
 
 
@@ -74,7 +76,7 @@ class Worker(C.QThread):
 class Studio(W.QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Doppler Studio   •   1.5.1   /   Acoustic gesture sensing")
+        self.setWindowTitle("Doppler Studio 1.7   |   Acoustic gesture sensing")
         self.motion = motion_setting()
         self.display = DisplaySettings(DISPLAY, self.motion)
         self.colors = self.display.scheme
@@ -88,25 +90,35 @@ class Studio(W.QMainWindow):
         self.file = None
         self.folder = self.pending = None
         self.frames, self.events, self.info = [], [], {}
-        self.live_frames = deque(maxlen=320)
+        self.live_frames = deque(maxlen=CHART_FRAMES)
+        self.previous_counts = {}
         self.trace = deque(maxlen=round(1200 / DT))
         self.log = deque(maxlen=1000)
         self.return_gate = ReturnGate()
         self.live_start_pending = False
+        self.resuming = False
         self.slide = 0
         self.play = False
         self.timer = C.QTimer(self)
         self.timer.setTimerType(C.Qt.PreciseTimer)
         self.timer.timeout.connect(self.tick)
         self.status = label("OFFLINE", "badge")
-        self.note = label("No device open   •   Live recording off", "muted")
+        self.note = label("Ctrl+Space to pause or resume     Esc to stop", "muted")
         self.note.setWordWrap(True)
         self.emergency = button("■   Stop   Esc", self.stop, "stop")
         self.nav = W.QButtonGroup(self)
         self.pages = W.QStackedWidget()
         logo = label()
         logo.setPixmap(self.windowIcon().pixmap(34, 34))
-        header = box(logo, label("Doppler Studio", "brand"), None)
+        self.logo = logo
+        self.brand = label("Doppler Studio", "brand")
+        self.selector = W.QComboBox()
+        self.selector.setMinimumWidth(110)
+        self.selector.setAccessibleName("Go to page")
+        self.selector.addItems(SOURCES)
+        self.selector.activated.connect(lambda i: self.nav.button(i).click())
+        self.pages.currentChanged.connect(self.selector.setCurrentIndex)
+        header = box(logo, self.brand, self.selector, None, space=8)
         for i, text in enumerate(SOURCES):
             b = button(text, lambda index=i: self.pages.setCurrentIndex(index), "nav")
             self.nav.addButton(b, i)
@@ -116,35 +128,119 @@ class Studio(W.QMainWindow):
         self.nav.button(0).setChecked(True)
         header.addStretch()
         header.addWidget(self.status)
+        self.pause = button("Pause", self.pause_playback)
+        self.pause.setMinimumWidth(92)
+        self.pause.setToolTip("Pause or resume (Ctrl+Space)")
+        self.play_key = G.QShortcut(G.QKeySequence("Ctrl+Space"), self)
+        self.play_key.activated.connect(self.pause.click)
+        header.addWidget(self.pause)
         header.addWidget(self.emergency)
+        self.exit_present = button("Exit show", self.leave_presentation)
+        self.exit_present.setToolTip("Return to the slide controls (F11)")
+        self.exit_present.hide()
+        header.addWidget(self.exit_present)
+        self.small_status = label("", "tag")
+        self.presenting = False
+        for i, name in enumerate(SOURCES):
+            key = G.QShortcut(G.QKeySequence(f"Ctrl+{i+1}"), self)
+            key.activated.connect(self.nav.button(i).click)
+            self.nav.button(i).setToolTip(f"{name} (Ctrl+{i+1})")
         for factory in (self.monitor, self.devices, self.guided, self.validation, self.slides, self.settings_page):
             page = W.QWidget()
-            layout = factory()
+            content = factory()
+            layout = PageLayout()
+            layout.addLayout(content)
             layout.setContentsMargins(0, 5, 0, 0)
             layout.setSizeConstraint(W.QLayout.SetMinimumSize)
             page.setLayout(layout)
-            if factory == self.monitor:
-                self.pages.addWidget(page)
-                continue
-            area = W.QScrollArea()
-            area.setWidgetResizable(True)
-            area.setWidget(page)
-            self.pages.addWidget(area)
+            self.pages.addWidget(scroller(page))
         root = W.QWidget()
         self.setCentralWidget(root)
-        layout = box(header, self.pages, self.note, vertical=True)
-        layout.setContentsMargins(22, 6, 22, 8)
-        root.setLayout(layout)
+        self.shell = W.QWidget()
+        self.shell.setMaximumWidth(1720)
+        outer = box(None, self.shell, None, space=0)
+        outer.setStretch(1, 10000)
+        outer.setContentsMargins(0, 0, 0, 0)
+        root.setLayout(outer)
+        self.layout_root = box(header, self.pages, box(self.small_status, self.note), vertical=True)
+        self.layout_root.setStretch(1, 1)
+        self.shell.setLayout(self.layout_root)
+        self.setMinimumSize(320, 260)
+        self.fit_workspace()
         self.escape = G.QShortcut(G.QKeySequence("Escape"), self)
         self.escape.activated.connect(self.stop)
         self.display.changed.connect(self.apply_display)
         self.open_settings = G.QShortcut(G.QKeySequence("Ctrl+,"), self)
         self.open_settings.activated.connect(self.nav.button(5).click)
+        self.pages.currentChanged.connect(self.leave_presentation)
+        self.present_key = G.QShortcut(G.QKeySequence("F11"), self.pages.widget(4))
+        self.present_key.setEnabled(False)
+        self.pages.currentChanged.connect(lambda i: self.present_key.setEnabled(i == 4))
+        self.present_key.activated.connect(self.toggle_presentation)
+        self.manual_keys = []
+        for name, delta in (("Left", -1), ("Right", 1)):
+            key = G.QShortcut(G.QKeySequence(name), self.pages.widget(4))
+            key.activated.connect(lambda step=delta: self.step_slide(step))
+            key.setEnabled(False)
+            self.manual_keys.append(key)
+        for control in self.findChildren(W.QComboBox) + self.findChildren(W.QAbstractSpinBox):
+            if isinstance(control, W.QComboBox) and control not in (self.model, self.mics, self.selector):
+                control.currentTextChanged.connect(control.setToolTip)
+                control.setToolTip(control.currentText())
+            control.setFocusPolicy(C.Qt.StrongFocus)
+            control.installEventFilter(self)
         self.populate()
         self.refresh_metrics()
         self.clear_reading()
 
+    def eventFilter(self, obj, event):
+        if event.type() == C.QEvent.Wheel and isinstance(obj, (W.QComboBox, W.QAbstractSpinBox)):
+            event.ignore()
+            return True
+        return super().eventFilter(obj, event)
+
+    def set_status(self, text):
+        self.status.setText(text)
+        self.small_status.setText(text)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "layout_root"):
+            self.fit_workspace()
+
+    def fit_workspace(self):
+        width = min(self.width(), self.shell.maximumWidth())
+        full = width >= 1160
+        slim = width < 560
+        self.consent.setText("Allow speakers and microphone" if width < 520 else self.consent.toolTip())
+        self.logo.setVisible(width >= 640)
+        self.selector.setVisible(not full and not self.presenting)
+        self.tabs.setVisible(full and not self.presenting)
+        self.exit_present.setVisible(self.presenting)
+        self.brand.setVisible(width >= (680 if self.presenting else 830))
+        self.status.setVisible(not slim)
+        self.small_status.setVisible(slim)
+        if self.presenting:
+            self.scale_slides(width)
+        self.small_status.setText(self.status.text())
+        self.small_status.setSizePolicy(W.QSizePolicy.Fixed, W.QSizePolicy.Preferred)
+        self.emergency.setText("Stop" if slim else "■   Stop   Esc")
+        self.emergency.setToolTip("Stop audio and slide actions (Esc)")
+        margin = 22 if full else 12 if width >= 560 else 7
+        compact = width < 940 or self.height() < 650
+        if compact != getattr(self, "_compact", None):
+            self._compact = compact
+            for card_frame in self.shell.findChildren(W.QFrame, "card"):
+                if card_frame is not self.readings:
+                    card_frame.layout().setContentsMargins(*((11, 8, 11, 8) if compact else (18, 14, 18, 14)))
+        self.layout_root.setContentsMargins(margin, 6, margin, 6)
+        self.layout_root.setSpacing(6 if self.height() < 610 else 10)
+        adapt(self.shell, width)
+
     def settings_page(self):
+        self.display.configure(self)
+        self.display.rate.currentIndexChanged.connect(self.change_rate)
+        self.display.span.currentIndexChanged.connect(self.update_window)
         return box(self.display, vertical=True)
 
     def apply_display(self):
@@ -184,7 +280,7 @@ class Studio(W.QMainWindow):
                     "multi136": "all",
                     "motion80": "motion",
                 }
-                self.model.addItem(f"{names[kind]}  /  {channels[schema]}  ·  {mode}", n)
+                self.model.addItem(f"{names[kind]}  /  {channels[schema]} ({mode})", n)
                 self.model.setItemData(self.model.count() - 1, n, C.Qt.ToolTipRole)
         except Exception as err:
             self.note.setText(str(err))
@@ -202,7 +298,6 @@ class Studio(W.QMainWindow):
             "Event models run after detection. Whole models require a known 3.5 s trial."
         )
         self.start = button("Start live", self.start_live, "primary")
-        self.pause = button("Pause", self.pause_playback)
         self.open = AnalysisButton("Open WAV", self.open_wav, self.motion)
         self.demo = AnalysisButton("Synthetic replay", self.example, self.motion)
         self.save = button("Export", self.save_results)
@@ -212,21 +307,25 @@ class Studio(W.QMainWindow):
         self.pause.setEnabled(False)
         self.review_btn.setEnabled(False)
         self.save.setEnabled(False)
-        controls = box(
-            self.model, self.mics, None, self.demo, self.open, self.pause, self.save, self.start
-        )
+        self.model.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.model.setMinimumContentsLength(19)
+        self.model.setMinimumWidth(236)
+        inputs = Row(480, self.model, self.mics, space=6)
+        actions = Row(510, box(self.demo, self.open), box(self.save, self.start), space=6)
+        controls = Row(940, inputs, None, actions, space=6)
         self.mics.setToolTip(
             "DSP gate and speed channels. Learned models use their fixed feature channels."
         )
         self.indicator = label("—", "number")
         self.phase = label("Awaiting signal", "muted")
+        self.phase.setWordWrap(True)
         self.speed = label("—", "number")
         self.shift = label("No valid shifts", "muted")
         self.result = label("—", "large")
         self.detail = label("No completed gestures", "muted")
         self.detail.setWordWrap(True)
         self.method_tag = label("Waiting", "muted")
-        top = box(
+        top = Row(800,
             card(label("CURRENT STATE", "tag"), self.indicator, self.phase),
             card(label("RADIAL SPEED   /   m/s", "tag"), self.speed, self.shift),
             card(box(label("LAST EVENT", "tag"), None, self.method_tag), self.result, self.detail),
@@ -240,9 +339,9 @@ class Studio(W.QMainWindow):
         self.vcurve = self.velocity.plot(pen=pg.mkPen(self.colors.speed, width=2.4), connect="finite")
         self.frequency.setYRange(-100, 100)
         self.velocity.setYRange(0, 1)
-        graphs = box(
+        graphs = Row(780,
             card(
-                box(label("Signed Doppler shift"), None, carrier_key()),
+                Row(435, label("Signed Doppler shift"), None, carrier_key()),
                 self.frequency,
             ),
             card(
@@ -252,12 +351,15 @@ class Studio(W.QMainWindow):
         )
         self.timeline = W.QSlider(C.Qt.Horizontal)
         self.timeline.setEnabled(False)
-        self.timeline.sliderMoved.connect(self.seek)
-        self.timeline.sliderReleased.connect(lambda: self.seek(self.timeline.value()))
-        self.timeline.sliderPressed.connect(self.timer.stop)
+        self.timeline.setAccessibleName("Replay position")
+        self.timeline.sliderPressed.connect(self.pause_replay)
+        self.timeline.actionTriggered.connect(lambda _: self.seek(self.timeline.sliderPosition()))
         self.clock = label("0.00 s", "muted")
         self.source = label("No replay loaded", "muted")
         self.source.setMaximumWidth(345)
+        self.source.setSizePolicy(W.QSizePolicy.Preferred, W.QSizePolicy.Preferred)
+        self.source.setMinimumWidth(90)
+        self.source.setWordWrap(True)
         self.history = grid(
             [
                 "Event",
@@ -271,102 +373,75 @@ class Studio(W.QMainWindow):
                 "Contrast",
             ]
         )
+        self.history.horizontalHeaderItem(8).setToolTip("Doppler sign agreement. Model confidence is uncalibrated.")
         self.history.setMinimumHeight(88)
         self.history.setAlternatingRowColors(True)
         self.history.verticalHeader().setDefaultSectionSize(26)
         self.history.cellDoubleClicked.connect(self.review)
         self.history.setMaximumHeight(178)
         self.compare = label("Start with Synthetic replay or open a WAV", "muted")
+        self.compare.setWordWrap(True)
         self.counts = label("EVENT LOG", "tag")
         layout = box(
             top,
             graphs,
-            box(self.source, self.timeline, self.clock),
-            card(box(self.counts, self.compare, None, self.review_btn), self.history),
+            Row(550, self.source, box(self.timeline, self.clock)),
+            card(Row(560, self.counts, self.compare, None, self.review_btn), self.history),
             vertical=True,
         )
         layout.setStretch(1, 4)
         layout.setStretch(3, 2)
-        self.stage = W.QStackedLayout()
+        self.stage = Stage()
         self.stage.addWidget(self.welcome())
         dashboard = W.QWidget()
         layout.setContentsMargins(0, 0, 0, 0)
         dashboard.setLayout(layout)
         self.stage.addWidget(dashboard)
         self.stage.addWidget(loading_panel())
+        self.stage.currentChanged.connect(lambda: self.pages.widget(0).verticalScrollBar().setValue(0))
         self.model.currentIndexChanged.connect(self.change_selection)
         self.mics.currentIndexChanged.connect(self.change_selection)
-        return box(controls, self.stage, vertical=True)
+        monitor = box(controls, self.stage, vertical=True)
+        monitor.setStretch(1, 1)
+        return monitor
 
     def welcome(self):
-        self.recognizer = label("", "tag")
+        self.recognizer = label("", "hero")
+        self.recognizer.setWordWrap(True)
         self.model_hint = label("", "muted")
         self.model_hint.setWordWrap(True)
-        self.model_hint.setMaximumWidth(425)
+        self.model_hint.setMaximumWidth(395)
         self.describe_model()
-        actions = box(
-            button("Play silent demo", self.example, "primary"),
-            button("Set up audio", lambda: self.nav.button(1).click()),
-            None,
-        )
         intro = box(
             None,
             self.recognizer,
-            label("Gesture recognition", "hero"),
             self.model_hint,
-            actions,
+            box(
+                button("Set up audio", lambda: self.nav.button(1).click(), "primary"),
+                button("Play silent demo", self.example),
+                None,
+            ),
             None,
             vertical=True,
-            space=15,
+            space=18,
         )
-        intro.setContentsMargins(18, 0, 0, 0)
-        hero = box(intro, WorkspaceMap())
-        hero.setStretch(0, 10)
+        intro.setContentsMargins(5, 0, 0, 0)
+        hero = Row(710, intro, WorkspaceMap())
+        hero.setStretch(0, 9)
         hero.setStretch(1, 11)
-        panel = card(hero)
-        guide = box(
-            card(
-                label("01   /   CALIBRATE", "tag"),
-                label("Stay still for two seconds", "cue"),
-                label("Wait for IDLE before moving.", "muted"),
-            ),
-            card(
-                label("02   /   MOVE", "tag"),
-                label("Swipe or change depth", "cue"),
-                label("Keep swipes between the speakers.", "muted"),
-            ),
-            card(
-                label("03   /   REVIEW", "tag"),
-                label("Hold for a decision", "cue"),
-                label("Stop to review or export the event log.", "muted"),
-            ),
-        )
-        w = W.QWidget()
-        layout = box(panel, guide, vertical=True)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setStretch(0, 3)
-        layout.setStretch(1, 1)
-        w.setLayout(layout)
-        return w
+        return card(hero)
 
     def describe_model(self):
-        name = self.model.currentData()
-        if name and name.startswith("whole"):
-            self.recognizer.setText("FILE ANALYSIS   /   3.5 SECOND TRIALS")
+        if (self.model.currentData() or "").startswith("whole"):
+            self.recognizer.setText("Trial analysis")
             self.model_hint.setText(
-                "Open a 3.5 s recording or a guided WAV. The four-gesture demo uses an event model."
+                "Open a 3.5 s recording or a guided WAV. The silent demo switches to event detection."
             )
         else:
-            self.recognizer.setText(
-                "AUTOMATIC   /   "
-                + (
-                    self.model.currentText().split("/")[0].strip().upper()
-                    if name
-                    else "SIGNAL ONLY"
-                )
-            )
+            self.recognizer.setText("Gesture monitor")
             self.model_hint.setText(
-                "Recognize left, right, toward and away using the laptop speakers and microphones. Try a silent replay first."
+                "For live input, keep still until IDLE appears. Swipe between the speakers, "
+                "or lower and raise your palm for toward and away. Hold still after each gesture."
             )
 
     def example(self):
@@ -397,47 +472,45 @@ class Studio(W.QMainWindow):
         )
         self.quality.verticalHeader().setDefaultSectionSize(25)
         self.quality.setFixedHeight(150)
+        self.refresh_audio = button("Refresh", self.populate)
+        self.check_audio = button("Check && save", self.check_devices, "primary")
         self.consent = W.QCheckBox("I’m ready for audio output and microphone access")
         self.devstatus = label(
             "Choose endpoints and check settings. Hardware IDs can change.", "muted"
         )
         self.devstatus.setWordWrap(True)
-        endpoints = box(label("Input"), self.inp, label("Output"), self.out)
+        def profile_changed():
+            self.devstatus.setText("Check and save to keep these audio settings.")
+
+        self.inp.currentIndexChanged.connect(profile_changed)
+        self.out.currentIndexChanged.connect(profile_changed)
+        self.amp.valueChanged.connect(profile_changed)
+        endpoints = Row(1000, box(label("Input"), self.inp), box(label("Output"), self.out),
+                        box(label("Tone amplitude"), self.amp))
+        endpoints.setStretch(0, 1)
         endpoints.setStretch(1, 1)
-        endpoints.setStretch(3, 1)
+        device_info = Row(680, self.devstatus, box(self.refresh_audio, self.check_audio))
+        device_info.setStretch(0, 1)
+        warning = label(
+            "18.5 and 19 kHz may be audible. Keep volume low. Avoid headphones and Bluetooth. "
+            "Stay still for two seconds during calibration."
+        )
+        warning.setWordWrap(True)
+        self.consent.setToolTip(self.consent.text())
         return box(
-            box(label("Audio & calibration", "heading"), None, self.motion),
+            Row(790, label("Audio & calibration", "heading"), None,
+                label("48 kHz     4 inputs     Stereo output", "muted"), self.motion, space=24),
+            card(endpoints, device_info),
             card(
-                label("DUPLEX PROFILE   /   48 kHz   •   4 IN   /   2 OUT", "tag"),
-                endpoints,
-                box(
-                    label("Tone amplitude"),
-                    self.amp,
-                    None,
-                    button("Refresh", self.populate),
-                    button("Check && save", self.check_devices, "primary"),
-                ),
-                self.devstatus,
+                warning,
+                Row(900, self.consent, None,
+                    Row(500, box(button("Test left", lambda: self.route(0)),
+                                 button("Test right", lambda: self.route(1))),
+                        button("Start / recalibrate", self.start_live, "primary"))),
             ),
             card(
-                label(
-                    "18.5 and 19 kHz may be audible. Keep system volume low. Avoid headphones and Bluetooth."
-                ),
-                label(
-                    "Test each speaker at low level. For live calibration, stay still for two seconds.",
-                    "muted",
-                ),
-                self.consent,
-                box(
-                    button("Test left", lambda: self.route(0)),
-                    button("Test right", lambda: self.route(1)),
-                    None,
-                    button("Start / recalibrate", self.start_live, "primary"),
-                ),
-            ),
-            card(
-                box(
-                    label("SIGNAL QUALITY   /   LAST MONITOR FRAME", "tag"),
+                Row(1000,
+                    label("MICROPHONE SIGNALS", "tag"),
                     None,
                     label(
                         "SNR compares carrier power to outer-bin noise. For weak signals, check Windows audio enhancements.",
@@ -451,7 +524,7 @@ class Studio(W.QMainWindow):
         )
 
     def populate(self):
-        if self.busy():
+        if self.busy() or self.mode == "PAUSED":
             return
         try:
             saved = json.loads(PROFILE.read_text()) if PROFILE.exists() else {}
@@ -461,15 +534,20 @@ class Studio(W.QMainWindow):
                 (self.out, "output", "outputs", 2),
             ]:
                 combo.clear()
-                combo.addItem("Select " + key + "…", -1)
+                combo.addItem("Select " + key, -1)
                 combo.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-                combo.setMinimumContentsLength(28)
+                combo.setMinimumContentsLength(9)
                 for d in ds:
                     if d[channel] >= needed:
-                        combo.addItem(f"{d['index']}  {d['name']}  /  {d['host']}", d["index"])
+                        host = d["host"].removeprefix("Windows ")
+                        combo.addItem(f"{d['index']}  {d['name']}  /  {host}", d["index"])
                         if d == saved.get(key):
                             combo.setCurrentIndex(combo.count() - 1)
             self.amp.setValue(saved.get("amplitude", 0.035))
+            self.devstatus.setText(
+                "Saved profile loaded. Test each speaker before starting live."
+                if -1 not in self.settings() else "Choose an input and output, then check and save."
+            )
         except Exception as err:
             self.devstatus.setText(str(err))
 
@@ -518,11 +596,12 @@ class Studio(W.QMainWindow):
         )
         self.guidance = label("Select a protocol and set up audio in Devices.", "muted")
         self.guidance.setWordWrap(True)
-        self.guidance.setMinimumWidth(390)
+        self.guidance.setMinimumWidth(170)
         self.plan_text = label("", "muted")
         self.plan_text.setWordWrap(True)
+        self.plan_text.setWordWrap(True)
         self.hand = W.QComboBox()
-        self.hand.addItems(["Choose hand…", "LEFT", "RIGHT"])
+        self.hand.addItems(["Choose hand", "LEFT", "RIGHT"])
         self.measures = []
         for _ in range(2):
             spin = W.QDoubleSpinBox()
@@ -537,8 +616,8 @@ class Studio(W.QMainWindow):
         self.stats = label("Guided attempts save local WAV files. Leave these fields blank without independent measurements.", "muted")
         self.stats.setWordWrap(True)
         self.cm, self.sec = W.QLineEdit(), W.QLineEdit()
-        self.cm.setPlaceholderText("Measured cm")
-        self.sec.setPlaceholderText("Measured seconds")
+        self.cm.setPlaceholderText("Distance (cm)")
+        self.sec.setPlaceholderText("Time (s)")
         self.answers = [
             button(t, lambda k=k: self.decide(k))
             for t, k in [("Accept", "accept"), ("Repeat", "repeat"), ("Skip", "skip")]
@@ -549,38 +628,36 @@ class Studio(W.QMainWindow):
         self.trials.currentIndexChanged.connect(self.plan_preview)
         self.plan_preview()
         return box(
-            box(
+            Row(580,
                 label("Guided study", "heading"), None,
-                button("Attempt history", self.attempt_history), self.study_score,
+                box(button("Attempt history", self.attempt_history), self.study_score),
             ),
             card(
-                box(
-                    self.trials,
-                    label("Middle → left / right (cm)"),
-                    *self.measures,
+                Row(1050,
+                    Row(740, self.trials,
+                        Row(520, label("Middle → left / right (cm)"), Row(355, *self.measures))),
                     None,
-                    button("Leave", self.leave_session),
-                    button("Resume", lambda: self.session(True)),
-                    button("New session", lambda: self.session(False), "primary"),
+                    Row(440, box(button("Leave", self.leave_session),
+                                 button("Resume", lambda: self.session(True))),
+                        button("New session", lambda: self.session(False), "primary")),
                 ),
                 self.plan_text,
             ),
-            box(
+            Row(920,
                 card(self.view_label, self.schematic),
                 card(
                     label("ONE MOVEMENT AT GO   /   HOLD UNTIL STOP", "tag"),
                     self.task,
                     self.cue,
                     self.guidance,
-                    box(self.hand, self.take_btn),
+                    Row(430, self.hand, self.take_btn),
                 ),
             ),
             self.readings,
             card(
                 self.stats,
-                box(
-                    label("Optional external measurements"), self.cm, self.sec, None, *self.answers
-                ),
+                Row(950, Row(640, label("Optional external measurements"), box(self.cm, self.sec)),
+                    None, box(*self.answers)),
             ),
             None,
             vertical=True,
@@ -592,7 +669,7 @@ class Studio(W.QMainWindow):
         for field in self.measures:
             field.setEnabled(not check)
         self.plan_text.setText(
-            "Development only   •   Test both edges and 3-second vertical movements. Fixed 15 cm paths. Keep each take separate."
+            "Development only. Test both edges and 3-second vertical movements. Fixed 15 cm paths. Keep each take separate."
             if check
             else "Mark near / far at 10 / 30 cm from the edge. Keep lateral paths 20 cm from the edge."
         )
@@ -665,16 +742,17 @@ class Studio(W.QMainWindow):
 
             result = evaluate(folder or self.folder)
             summary = result["overall"]
-            dlg = W.QDialog(self)
-            dlg.setWindowTitle("Doppler Studio   •   Session results")
+            dlg = ResponsiveDialog(self)
+            dlg.resize(min(self.width(), 990), min(self.height(), 600))
+            dlg.setWindowTitle("Session results")
             matrix = grid(["Actual ↓", *summary["columns"]], len(CLASSES))
             dlg.colors = self.colors
             matrix.setParent(dlg)
-            matrix.setMinimumSize(820, 202)
+            matrix.setMinimumHeight(214)
             matrix.verticalHeader().setDefaultSectionSize(28)
             for i, values in enumerate(summary["matrix"]):
                 fill(matrix, i, [CLASSES[i], *values], True)
-            groups = "     •     ".join(
+            groups = "         ".join(
                 f"{tier}   {values['correct']} / {values['n']}"
                 for tier, values in result["tier"].items()
             )
@@ -692,11 +770,11 @@ class Studio(W.QMainWindow):
                 ),
                 card(
                     label(
-                        f"{summary['correct']} / {summary['n']} exact   •   {summary['coverage']:.0%} coverage",
+                        f"{summary['correct']} / {summary['n']} exact     {summary['coverage']:.0%} coverage",
                         "large",
                     ),
                     label(
-                        f"{result['accepted']} accepted of {result['planned']} planned   •   {result['attempts']} attempts   •   {result['skipped']} skipped",
+                        f"{result['accepted']} accepted of {result['planned']} planned     {result['attempts']} attempts     {result['skipped']} skipped",
                         "muted",
                     ),
                     label(groups, "tag"),
@@ -713,13 +791,13 @@ class Studio(W.QMainWindow):
                 ),
                 vertical=True,
             )
-            dlg.setLayout(layout)
+            dlg.install_content(layout)
             dlg.exec()
         except Exception as exc:
             self.note.setText(str(exc))
 
     def leave_session(self):
-        if self.pending or self.busy():
+        if self.pending or self.busy() or self.mode == "PAUSED":
             self.note.setText("Finish the current attempt before leaving the study.")
             return
         self.folder = None
@@ -731,7 +809,7 @@ class Studio(W.QMainWindow):
         self.plan_preview()
 
     def session(self, resume):
-        if self.pending or self.busy():
+        if self.pending or self.busy() or self.mode == "PAUSED":
             self.note.setText("Finish the current take before switching sessions.")
             return
         try:
@@ -797,7 +875,7 @@ class Studio(W.QMainWindow):
                 else "Estimates are radial. Leave both reference fields empty unless you measured the motion separately."
             )
         )
-        self.note.setText(f"Local study   •   {self.folder.name}   •   Each attempt saves a WAV. The model stays fixed.")
+        self.note.setText(f"Local study     {self.folder.name}     Each attempt saves a WAV. The model stays fixed.")
 
     def attempt(self):
         if (
@@ -825,8 +903,8 @@ class Studio(W.QMainWindow):
                 )
                 self.pending = None
                 self.next_task()
-                self.status.setText("OFFLINE")
-                self.note.setText(f"Saved   •   {self.folder.name}   •   Prediction shown above. Each new take records a WAV.")
+                self.set_status("OFFLINE")
+                self.note.setText(f"Saved     {self.folder.name}     Prediction shown above. Each new take records a WAV.")
             except Exception as err:
                 self.note.setText(str(err))
 
@@ -835,11 +913,14 @@ class Studio(W.QMainWindow):
         self.dataset.addItems(
             ["November 20   /   Guided development", "November 6   /   Held-out sessions"]
         )
+        self.dataset.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.dataset.setMinimumContentsLength(18)
         self.method = W.QComboBox()
         self.matrix = grid(["Actual ↓", *CLASSES, "UNKNOWN", "MULTIPLE", "MISS"], 5)
         self.matrix.verticalHeader().setDefaultSectionSize(26)
         self.matrix.setFixedHeight(184)
         self.score = label("Run studio.cmd train and benchmark", "heading")
+        self.score.setWordWrap(True)
         self.errs = label("", "muted")
         self.errs.setWordWrap(True)
         self.source_info = label("", "muted")
@@ -854,8 +935,8 @@ class Studio(W.QMainWindow):
                     label("Score a saved session", "large"),
                     label("Choose a study folder to compare its original predictions with the prompted gestures."),
                     label("Only accepted attempts count. Studio saves a summary and predictions locally.", "muted"),
-                    box(
-                        button("Open study folder…", self.open_saved_score, "primary"),
+                    Row(470,
+                        button("Open study folder", self.open_saved_score, "primary"),
                         button("Go to Guided study", lambda: self.nav.button(2).click()),
                         None,
                     ),
@@ -872,9 +953,9 @@ class Studio(W.QMainWindow):
                 vertical=True,
             )
         return box(
-            box(label("Validation", "heading"), None, button("Open study folder…", self.open_saved_score)),
+            Row(490, label("Validation", "heading"), None, button("Open study folder", self.open_saved_score)),
             card(
-                box(self.dataset, self.method, None, button("Refresh", self.refresh_metrics)),
+                Row(875, self.dataset, self.method, None, button("Refresh", self.refresh_metrics)),
                 self.score,
                 self.source_info,
             ),
@@ -922,10 +1003,10 @@ class Studio(W.QMainWindow):
             f"{m['correct']} / {m['n']} exact     {m['strict']:.1%} strict     {m['coverage']:.1%} coverage"
         )
         self.source_info.setText(
-            f"Macro F1  {m['macro_f1']:.3f}     •     Run files in {RUNS.name}/"
+            f"Macro F1  {m['macro_f1']:.3f}         Run files in {RUNS.name}/"
             + ("fit" if self.dataset.currentIndex() else "guided")
             + (
-                "     •     Classifier only  %.2f ms" % m["inference_ms"]
+                "         Classifier only  %.2f ms" % m["inference_ms"]
                 if "inference_ms" in m
                 else ""
             )
@@ -937,14 +1018,14 @@ class Studio(W.QMainWindow):
             expected = row.get("actual", row.get("label"))
             if row[key] != expected:
                 errors.append(f"{row.get('trial', row['file'])}   {expected} → {row[key]}")
-        self.errs.setText("     •     ".join(errors) or "No errors in this small sample")
+        self.errs.setText("         ".join(errors) or "No errors in this small sample")
 
     def slides(self):
         self.arm = ActionSwitch("Enable demo actions", self.motion)
         self.arm.setToolTip("Control only the slides on this screen. Esc turns actions off.")
         self.actions = {}
-        controls = box(space=20)
-        for direction, action in zip(CLASSES[:4], ("Previous", "Next", "Start", "Exit")):
+        controls = Tiles([(820, 4), (0, 2)], space=18)
+        for i, (direction, action) in enumerate(zip(CLASSES[:4], ("Previous", "Next", "Start", "Exit"))):
             combo = W.QComboBox()
             combo.addItems(["Previous", "Next", "Start", "Exit", "Play", "Pause", "None"])
             combo.setCurrentText(action)
@@ -952,12 +1033,12 @@ class Studio(W.QMainWindow):
             self.actions[direction] = combo
             caption = label(f"{ARROWS[direction]}   {direction}", "tag")
             caption.setBuddy(combo)
-            controls.addLayout(box(caption, combo, vertical=True, space=5), 1)
-        self.slide_marks = [W.QFrame() for _ in range(4)]
-        for mark in self.slide_marks:
-            mark.setFixedSize(32, 5)
+            controls.addLayout(box(caption, combo, vertical=True, space=5), 0, i)
+        self.mappings = card(controls)
         self.slide_no = label("", "tag")
+        self.slide_no.setWordWrap(True)
         self.title = label("", "number")
+        self.title.setWordWrap(True)
         self.copy = label("", "heading")
         self.copy.setWordWrap(True)
         self.diagram = W.QStackedWidget()
@@ -967,10 +1048,11 @@ class Studio(W.QMainWindow):
         self.diagram.widget(0).setMinimumHeight(145)
         for index in range(1, 4):
             self.diagram.addWidget(SlideDiagram(index))
-        content = box(box(None, self.title, self.copy, None, vertical=True), self.diagram, space=28)
+        content = Row(850, box(None, self.title, self.copy, None, vertical=True), self.diagram, space=14)
         content.setStretch(0, 7)
         content.setStretch(1, 5)
-        self.feedback = label("Dry run. No keyboard or external actions.", "muted")
+        self.feedback = label("Gesture actions are off. You can still present with the arrow keys in full screen.", "muted")
+        self.feedback.setWordWrap(True)
         self.slide_prompt = label("PREVIEW", "cue")
         self.hold = W.QProgressBar()
         self.hold.setAccessibleName("Quiet frames since return")
@@ -982,23 +1064,78 @@ class Studio(W.QMainWindow):
         self.center_btn.setEnabled(False)
         self.center_btn.setToolTip("Use only after returning to center if the return was missed.")
         self.slide_timer = C.QTimer(self)
+        self.slide_timer.setInterval(4500)
         self.slide_timer.timeout.connect(self.advance_slide)
+        self.autoplay = button("Play slides", self.toggle_autoplay, "minor")
+        self.autoplay.setEnabled(False)
+        self.autoplay.setToolTip("Enable demo actions to advance one slide every 4.5 seconds.")
         self.arm.toggled.connect(self.disarm_slides)
         self.show_slide()
-        return box(
-            box(label("Touchless slides", "heading"), None, self.arm),
-            card(controls),
-            card(
-                box(self.slide_no, None, box(*self.slide_marks, space=5)),
-                content,
-            ),
-            card(box(self.slide_prompt, self.hold, None, self.center_btn), self.feedback),
-            label(
-                "Start live or replay in Monitor. Swipe once, return to center and hold until READY. Esc stops audio and actions.",
-                "muted",
-            ),
+        self.present = button("Present   F11", self.toggle_presentation)
+        self.present.setToolTip("Present full screen. Arrow keys change slides. F11 returns to the workspace.")
+        self.slide_hint = label(
+            "Start live or replay in Monitor. Swipe once, return to center and hold until READY.",
+            "muted",
+        )
+        self.slide_heading = label("Touchless slides", "heading")
+        self.slide_panel = card(self.slide_no, content)
+        layout = box(
+            Row(850, self.slide_heading, None,
+                Row(625, Row(430, self.autoplay, self.arm), self.present)),
+            self.mappings,
+            self.slide_panel,
+            card(Row(670, self.slide_prompt, self.hold, None, self.center_btn), self.feedback),
+            self.slide_hint,
             vertical=True,
         )
+        layout.setStretch(2, 1)
+        return layout
+
+    def scale_slides(self, width):
+        scale = min(1.65, max(1.0, min(width / 980, self.height() / 650)))
+        for widget, size in ((self.title, 36), (self.copy, 23)):
+            widget.setStyleSheet(f"font-size:{round(size * scale)}px" if self.presenting else "")
+            widget.update_height()
+
+    def leave_presentation(self):
+        if self.presenting:
+            self.toggle_presentation()
+
+    def toggle_presentation(self):
+        self.presenting = not self.presenting
+        for key in self.manual_keys:
+            key.setEnabled(self.presenting)
+        self.fit_workspace()
+        for widget in (self.slide_heading, self.mappings, self.slide_hint, self.present, self.arm, self.autoplay):
+            widget.setVisible(not self.presenting)
+        self.scale_slides(self.shell.width())
+        self.slide_no.setToolTip("Use ← and → to change slides while presenting.")
+        self.show_slide()
+        self.pages.widget(4).verticalScrollBar().setValue(0)
+        if self.presenting:
+            self.before_present = self.windowState()
+            self.showFullScreen()
+        else:
+            self.setWindowState(self.before_present)
+
+    def step_slide(self, delta):
+        if self.presenting:
+            self.slide = (self.slide + delta) % self.diagram.count()
+            self.set_autoplay(None)
+
+    def toggle_autoplay(self):
+        self.set_autoplay("Pause" if self.play else "Play")
+
+    def set_autoplay(self, action):
+        self.play = action == "Play" and self.arm.isChecked()
+        if self.play:
+            self.slide_timer.start()
+        else:
+            self.slide_timer.stop()
+        self.autoplay.setText(
+            "Pause slides" if self.play else "Resume slides" if action == "Pause" else "Play slides"
+        )
+        self.show_slide()
 
     def advance_slide(self):
         if self.arm.isChecked() and self.play:
@@ -1013,15 +1150,14 @@ class Studio(W.QMainWindow):
         self.slide_prompt.setText("READY" if self.arm.isChecked() else "PREVIEW")
         self.feedback.setText(
             "One gesture per command. Return along the same path after each action."
-            if self.arm.isChecked() else "Dry run. No keyboard or external actions."
+            if self.arm.isChecked() else "Gesture actions are off. You can still present with the arrow keys in full screen."
         )
 
     def disarm_slides(self, armed):
         self.centered()
+        self.autoplay.setEnabled(armed)
         if not armed:
-            self.slide_timer.stop()
-            self.play = False
-            self.show_slide()
+            self.set_autoplay(None)
 
     def show_slide(self):
         slides = [
@@ -1043,11 +1179,9 @@ class Studio(W.QMainWindow):
             ),
         ]
         self.slide_no.setText(
-            f"0{self.slide + 1}    /    04      •      " + ("AUTOPLAY" if self.play else "MANUAL")
+            f"Slide {self.slide + 1} of 4" + ("    Autoplay" if self.play else "")
+            + ("     ←   →   Navigate" if self.presenting and not self.play else "")
         )
-        for index, mark in enumerate(self.slide_marks):
-            color = self.colors.left if index == self.slide else self.colors.edge
-            mark.setStyleSheet(f"background:{color};border-radius:2px;")
         self.diagram.setCurrentIndex(self.slide)
         self.title.setText(slides[self.slide][0])
         self.copy.setText(slides[self.slide][1])
@@ -1070,7 +1204,7 @@ class Studio(W.QMainWindow):
                 self.feedback.setText("Still locked. If already at center, select I’m centered.")
             return
         if e.label not in self.actions or e.quality < 0.2 or e.reason:
-            self.feedback.setText(f"{e.label}    •    No action, low contrast or incomplete event")
+            self.feedback.setText(f"{e.label}. Low contrast or incomplete event. No action taken.")
             return
         action = self.actions[e.label].currentText()
         if not self.arm.isChecked() or action == "None":
@@ -1084,23 +1218,21 @@ class Studio(W.QMainWindow):
             self.slide = 0
         else:
             self.slide = (self.slide + {"Previous": -1, "Next": 1}.get(action, 0)) % 4
-        self.play = action == "Play"
-        if self.play:
-            self.slide_timer.start(4500)
-        else:
-            self.slide_timer.stop()
-        self.show_slide()
+        self.set_autoplay(action)
         self.return_gate.lock(e.label)
         self.slide_prompt.setText("RETURN TO CENTER")
         self.center_btn.setEnabled(True)
         self.feedback.setText(
-            f"{e.label} → {action}    •    Move back ({self.return_gate.expected}), then hold still."
+            f"{e.label} → {action}. Move back ({self.return_gate.expected}), then hold still."
         )
 
     def busy(self):
         return self.worker is not None and self.worker.isRunning()
 
     def run(self, mode, task):
+        if self.mode == "PAUSED" and mode != "LIVE":
+            self.note.setText("Stop the paused session before starting another audio task.")
+            return
         if self.busy():
             self.note.setText("A task is still running.")
             return
@@ -1111,20 +1243,21 @@ class Studio(W.QMainWindow):
             if mode != "LIVE":
                 self.clear()
                 self.source.setText("No replay loaded")
+        self.transport("Pause")
         self.pause.setEnabled(mode == "LIVE")
         self.review_btn.setEnabled(False)
         self.save.setEnabled(False)
         if mode == "ANALYZING":
             active = self.open if self.file else self.demo
             active.set_working(True)
-            self.note.setText("Analyzing locally   •   No audio device open")
+            self.note.setText("Analyzing locally with audio devices off")
             self.stage.setCurrentIndex(2)
         else:
             self.stage.setCurrentIndex(int(mode == "LIVE"))
         self.mode = mode
-        self.status.setText(mode)
+        self.set_status(mode)
         if mode == "RECORDING":
-            self.readings.reset("Recording…")
+            self.readings.reset("Recording")
             self.stats.setText("Stay still until GO. Make one movement, then hold until STOP.")
             self.hand.setEnabled(False)
             self.take_btn.setEnabled(False)
@@ -1133,38 +1266,25 @@ class Studio(W.QMainWindow):
         self.worker.done.connect(self.finished)
         self.worker.error.connect(self.failure)
         self.worker.finished.connect(self.unlock)
-        for w in (
-            self.model,
-            self.mics,
-            self.inp,
-            self.out,
-            self.amp,
-            self.open,
-            self.demo,
-            self.start,
-        ):
-            w.setEnabled(False)
+        self.lock_inputs(True)
         self.worker.start()
+
+    def lock_inputs(self, locked):
+        for w in (
+            self.model, self.mics, self.inp, self.out, self.amp, self.open, self.demo,
+            self.start, self.refresh_audio, self.check_audio,
+        ):
+            w.setEnabled(not locked)
 
     def unlock(self):
         if self.sender() is not self.worker:
             return
-        for w in (
-            self.model,
-            self.mics,
-            self.inp,
-            self.out,
-            self.amp,
-            self.open,
-            self.demo,
-            self.start,
-        ):
-            w.setEnabled(True)
+        self.lock_inputs(self.mode == "PAUSED")
         self.demo.set_working(False)
         self.open.set_working(False)
         self.review_btn.setEnabled(bool(self.log or self.events))
         self.save.setEnabled(bool(self.trace or self.frames))
-        self.pause.setEnabled(bool(self.frames) and self.mode == "ANALYZING")
+        self.pause.setEnabled(self.mode == "PAUSED" or (bool(self.frames) and self.mode == "ANALYZING"))
         if self.mode == "RECORDING":
             self.mode = ""
         if self.folder:
@@ -1183,7 +1303,12 @@ class Studio(W.QMainWindow):
             self.ingest(f, events, counts)
 
     def ingest(self, f, events, counts):
-        self.info.update({k: v for k, v in counts.items() if k != "timestamp"})
+        if self.resuming:
+            self.info["resumes"] = self.info.get("resumes", 0) + 1
+            self.resuming = False
+        for key, value in counts.items():
+            if key != "timestamp":
+                self.info[key] = self.previous_counts.get(key, 0) + value
         self.log.extend(events)
         if f is not None:
             self.trace.append(f)
@@ -1204,8 +1329,10 @@ class Studio(W.QMainWindow):
         for e in events:
             self.add_event(e)
             self.dispatch(e)
+        hint = "Calibrating. Hold still.     " if f.state in ("CALIBRATING", "SETTLING") else ""
         self.note.setText(
-            f"Live   •   {counts['rate']:.0f} Hz   •   Warnings {counts['warnings']}   •   Dropped samples {counts['drops']}   •   Gaps {counts['gaps']}   •   Recording off"
+            f"{hint}{counts['rate']:.0f} Hz     Warnings {self.info['warnings']}     "
+            f"Dropped samples {self.info['drops']}     Gaps {self.info['gaps']}"
         )
 
     def finished(self, value):
@@ -1223,16 +1350,26 @@ class Studio(W.QMainWindow):
             else:
                 reason = self.readings.present(self.folder, value, "Detected")
             self.stats.setText(
-                f"Clipped by mic {value['clipped']}   •   Warnings {value['warnings']}   •   Lost samples {value['lost_samples']}   •   "
+                f"Clipped by mic {value['clipped']}     Warnings {value['warnings']}     Lost samples {value['lost_samples']}     "
                 + (reason or "Positive Δ means a shortening path.")
             )
             self.note.setText("Accept a correctly performed trial even when misclassified. Repeat only for an execution error.")
-            self.status.setText("REVIEW")
+            self.set_status("REVIEW")
         else:
-            self.status.setText("OFFLINE")
+            self.set_status("OFFLINE")
 
     def failure(self, msg):
-        self.status.setText("STOPPED")
+        if self.sender() is not self.worker or (self.worker and self.worker.cancel.is_set()):
+            return
+        if self.mode == "LIVE" and self.resuming:
+            self.mode = "PAUSED"
+            self.set_status("PAUSED")
+            self.transport("Resume")
+            self.resuming = False
+            self.arm.setChecked(False)
+            self.note.setText(f"Could not resume. {msg} Retry or stop to change devices.")
+            return
+        self.set_status("STOPPED")
         self.arm.setChecked(False)
         self.clear_reading()
         self.note.setText(msg)
@@ -1253,26 +1390,42 @@ class Studio(W.QMainWindow):
                 lambda: self.start_live() if self.live_start_pending and not self.busy() else None,
             )
             return
+        resuming = self.mode == "PAUSED"
         if not self.ready():
             return
         try:
             name = self.model.currentData()
             engine = Engine(mics=self.mics.currentData(), model=models.load(name) if name else None)
             settings = self.settings()
-            self.clear()
-            self.file = None
-            self.info = dict(
-                origin="Live",
-                model=name,
-                mics=str(self.mics.currentData()),
-                input_id=settings[0],
-                output_id=settings[1],
-                amplitude=settings[2],
-            )
+            self.resuming = resuming
+            if resuming:
+                # Start a new acquisition window. Keep active-time coordinates and completed IDs.
+                if self.trace:
+                    # A frame is timestamped at the center of the analysis window.
+                    engine.reset(self.trace[-1].sample + round(engine.window * FS / 2000))
+                if self.log:
+                    engine.count = self.log[-1].id
+                self.previous_counts = {
+                    k: self.info.get(k, 0)
+                    for k in ("warnings", "drops", "overflow", "underflow", "gaps")
+                }
+            else:
+                self.clear()
+                self.previous_counts = {}
+                self.file = None
+                self.info = dict(
+                    origin="Live",
+                    model=name,
+                    mics=str(self.mics.currentData()),
+                    input_id=settings[0],
+                    output_id=settings[1],
+                    amplitude=settings[2],
+                )
             self.source.setText("Live input")
             self.compare.setText("Stationary calibration   /   1.6 s")
-            self.nav.button(0).click()
-            self.note.setText("Calibrating   •   Keep still until IDLE")
+            if not resuming:
+                self.nav.button(0).click()
+            self.note.setText("Calibrating. Keep still until IDLE.")
             self.run(
                 "LIVE", lambda send, stop: audio.live(settings, engine, stop, lambda *x: send(x))
             )
@@ -1285,6 +1438,9 @@ class Studio(W.QMainWindow):
         self.phase.setText("No active stream")
         self.shift.setText("Hz   /   No valid shifts")
         self.quality.clearContents()
+        self.quality.clearSpans()
+        self.quality.setSpan(0, 0, 4, self.quality.columnCount())
+        fill(self.quality, 0, ["Start live or open a replay to see microphone readings."])
 
     def clear(self):
         self.centered()
@@ -1306,7 +1462,7 @@ class Studio(W.QMainWindow):
         self.timeline.setValue(0)
         self.clock.setText("0.00 s")
         self.compare.clear()
-        self.pause.setText("Pause")
+        self.transport("Pause")
         for c in (self.lcurve, self.rcurve, self.vcurve):
             c.clear()
 
@@ -1316,7 +1472,7 @@ class Studio(W.QMainWindow):
             self.clear()
             self.mode = ""
             self.stage.setCurrentIndex(0)
-            self.status.setText("OFFLINE")
+            self.set_status("OFFLINE")
             self.note.setText("Whole models require a trial WAV. Select Open WAV.")
             return
         if self.frames and self.mode == "ANALYZING" and not self.busy():
@@ -1330,58 +1486,95 @@ class Studio(W.QMainWindow):
             self.load_file(Path(name))
 
     def load_file(self, file):
-        if self.busy():
+        if self.busy() or self.mode == "PAUSED":
             return
         self.clear()
         self.file = file
-        self.source.setText(Path(file).name if file else "Synthetic   /   Four gestures")
+        name = Path(file).name if file else "Synthetic   /   Four gestures"
+        self.source.setToolTip(name)
+        self.source.setText(self.source.fontMetrics().elidedText(name, C.Qt.ElideMiddle, 240))
         name, mics = self.model.currentData(), self.mics.currentData()
         self.run("ANALYZING", lambda send, stop: replay.replay(file, name, mics))
 
     def frames_ready(self, data):
         self.events, self.frames, self.info = data
         self.stage.setCurrentIndex(1)
-        self.status.setText("REPLAY" if self.file else "SYNTHETIC")
+        self.set_status("REPLAY" if self.file else "SYNTHETIC")
         self.timeline.setRange(0, len(self.frames) - 1)
         self.timeline.setEnabled(True)
         self.idx = -1
         self.next_event = 0
-        self.note.setText(
-            "Local replay   •   No audio device open   •   Contrast is a DSP sign score. Model confidence is uncalibrated."
-        )
+        self.note.setText("Silent replay. Contrast measures Doppler sign agreement.")
         self.compare.setText("Event log uses DSP" if self.info["whole"] else "Analyzed locally")
         self.resume_clock()
 
+    def transport(self, text):
+        if self.pause.text() == text:
+            return
+        self.pause.setText(text)
+        self.pause.setProperty("resume", text in ("Resume", "Replay"))
+        self.pause.style().unpolish(self.pause)
+        self.pause.style().polish(self.pause)
+
+    def pause_replay(self):
+        self.timer.stop()
+        if self.play:
+            self.set_autoplay("Pause")
+        self.set_status("PAUSED")
+        self.transport("Resume")
+
     def pause_playback(self):
         if self.mode == "LIVE" and self.busy():
-            self.stop()
-            self.note.setText("Audio closed. Review or export this run before starting again.")
+            self.worker.cancel.set()
+            self.arm.setChecked(False)
+            self.mode = "PAUSED"
+            self.set_status("PAUSED")
+            self.transport("Resume")
+            self.pause.setEnabled(False)
+            self.phase.setText("Last reading before pause")
+            self.note.setText("Audio paused. Resume to recalibrate or stop to change inputs.")
+        elif self.mode == "PAUSED" and not self.busy():
+            self.start_live()
         elif self.frames and self.mode == "ANALYZING" and not self.busy():
             if self.timer.isActive():
-                self.timer.stop()
-                self.pause.setText("Resume")
+                self.pause_replay()
             else:
                 if self.idx >= len(self.frames) - 1:
                     self.seek(0)
-                self.pause.setText("Pause")
                 self.resume_clock()
 
+    def update_window(self):
+        if self.frames and self.idx >= 0 and self.mode == "ANALYZING":
+            self.draw_replay()
+        elif self.live_frames and self.mode in ("LIVE", "PAUSED"):
+            self.draw(self.live_frames[-1], list(self.live_frames))
+
+    def draw_replay(self):
+        end = self.idx + 1
+        self.draw(self.frames[self.idx], self.frames[max(0, end - CHART_FRAMES) : end])
+
+    def change_rate(self):
+        if self.timer.isActive():
+            self.resume_clock()
+
     def resume_clock(self):
-        self.origin = time.monotonic() - (self.idx + 1) * DT
-        self.timer.start(round(DT * 1000))
+        self.set_status("REPLAY" if self.file else "SYNTHETIC")
+        self.transport("Pause")
+        rate = self.display.rate.currentData()
+        self.origin = time.monotonic() - (self.idx + 1) * DT / rate
+        self.timer.start(round(DT * 1000 / rate))
 
     def tick(self):
         if not self.frames:
             return
         # Never stretch a recording to match a slow paint cycle. Keep skipped events.
-        due = round((time.monotonic() - self.origin) / DT) - 1
+        due = round((time.monotonic() - self.origin) * self.display.rate.currentData() / DT) - 1
         if self.timer.isActive() and due <= self.idx:
             return
         first = self.idx + 1
         self.idx = min(max(self.idx + 1, due), len(self.frames) - 1)
         self.timeline.setValue(self.idx)
-        f = self.frames[self.idx]
-        self.draw(f, self.frames[max(0, self.idx - 320) : self.idx + 1])
+        self.draw_replay()
         ended = self.idx == len(self.frames) - 1
         # Advance the return gate on audio frames, including skipped repaints.
         for index in range(first, self.idx + 1):
@@ -1397,7 +1590,8 @@ class Studio(W.QMainWindow):
                 self.next_event += 1
         if ended:
             self.timer.stop()
-            self.pause.setText("Replay")
+            self.transport("Replay")
+            self.set_status("FINISHED")
             self.phase.setText("End of recording")
             self.indicator.setText("END")
             self.speed.setText("—")
@@ -1415,8 +1609,9 @@ class Studio(W.QMainWindow):
     def seek(self, index):
         if not self.frames:
             return
-        self.timer.stop()
-        self.pause.setText("Resume")
+        self.pause_replay()
+        if index == len(self.frames) - 1:
+            self.transport("Replay")
         self.centered()
         self.idx = index
         self.timeline.setValue(index)
@@ -1431,7 +1626,7 @@ class Studio(W.QMainWindow):
             if e.decision <= self.frames[index].t + 0.128:
                 self.add_event(e)
                 self.next_event += 1
-        self.draw(self.frames[index], self.frames[max(0, index - 320) : index + 1])
+        self.draw_replay()
 
     def draw(self, f, frames):
         self.clock.setText(f"{f.t:05.2f} s")
@@ -1441,12 +1636,12 @@ class Studio(W.QMainWindow):
             )
         )
         self.phase.setText(
-            "Provisional   /   Hold for decision"
+            "Hold still for a decision"
             if f.state in ("CANDIDATE", "ACTIVE", "HOLD")
             else (
                 "Keep still for calibration"
                 if f.state in ("CALIBRATING", "SETTLING")
-                else "4 inputs   /   2 carriers"
+                else "4 inputs, 2 carriers"
             )
         )
         self.speed.setText(fmt(f.speed))
@@ -1456,6 +1651,8 @@ class Studio(W.QMainWindow):
                 for s, v in zip(("L", "R"), f.shifts, strict=False)
             )
         )
+        span = self.display.span.currentData()
+        frames = frames[-round(span / DT) - 1:]
         x = np.array([a.t for a in frames])
         y = np.array([a.shifts for a in frames])
         v = np.array([a.speed if a.speed is not None else np.nan for a in frames])
@@ -1463,16 +1660,18 @@ class Studio(W.QMainWindow):
         self.rcurve.setData(x, y[:, 1])
         self.vcurve.setData(x, v)
         for chart in (self.frequency, self.velocity):
-            chart.setXRange(max(0, f.t - 10), max(10, f.t), padding=0)
+            chart.setXRange(max(0, f.t - span), max(span, f.t), padding=0)
         shift_max = max(15, np.ceil(np.nanmax(abs(y), initial=0) * 1.1 / 10) * 10)
         self.frequency.setYRange(-shift_max, shift_max, padding=0)
         self.velocity.setYRange(0, max(0.15, np.ceil(np.nanmax(v, initial=0) * 11) / 10), padding=0)
         if (
             self.pages.currentIndex() == 1
-            or not self.quality.item(0, 0)
+            or not self.quality.item(0, 1)
             or self.frames
-            or f.sample % (1536 * 8) == 0
+            or f.sample % (HOP * 8) == 0
         ):
+            if not self.quality.item(0, 1):
+                self.quality.clearSpans()
             for i in range(4):
                 fill(
                     self.quality,
@@ -1485,6 +1684,8 @@ class Studio(W.QMainWindow):
                         "Valid" if f.valid[i].all() else "Check signal",
                     ],
                 )
+        if self.mode == "PAUSED":
+            self.phase.setText("Last reading before pause")
         if self.mode == "LIVE":
             self.compare.setText(
                 "Stationary calibration"
@@ -1499,7 +1700,7 @@ class Studio(W.QMainWindow):
         method = source.rsplit("_", 1)[-1] if source and e.source == "Model" else e.source
         self.method_tag.setText(method if e.label != "UNKNOWN" else "Unresolved")
         self.detail.setText(
-            f"Mean {fmt(e.mean)}   ·   Peak {fmt(e.peak)} m/s   ·   {e.active_s:.2f} s active\nΔ radial {fmt(e.displacement)} m   ·   {e.carrier / 1000:g} kHz"
+            f"Mean {fmt(e.mean)}     Peak {fmt(e.peak)} m/s     {e.active_s:.2f} s active\nΔ radial {fmt(e.displacement)} m     {e.carrier / 1000:g} kHz"
         )
         self.history.insertRow(0)
         fill(
@@ -1532,9 +1733,8 @@ class Studio(W.QMainWindow):
     def review(self, row=None, column=None):
         if not self.review_btn.isEnabled():
             return
-        self.timer.stop()
-        if self.frames:
-            self.pause.setText("Resume")
+        if self.frames and self.mode == "ANALYZING" and self.idx < len(self.frames) - 1:
+            self.pause_replay()
         dialog = Review(self.log or self.events, self.trace or self.frames, self.info, self)
         if row is not None:
             event_id = int(self.history.item(row, 0).text().lstrip("#"))
@@ -1569,7 +1769,11 @@ class Studio(W.QMainWindow):
             self.note.setText(str(err))
 
     def stop(self):
+        self.leave_presentation()
         self.live_start_pending = False
+        if self.mode == "PAUSED" and not self.busy():
+            self.lock_inputs(False)
+        self.transport("Pause")
         self.arm.setChecked(False)
         self.timer.stop()
         if self.worker:
@@ -1579,8 +1783,8 @@ class Studio(W.QMainWindow):
             self.demo.set_working(False)
             self.open.set_working(False)
         self.clear_reading()
-        self.status.setText("STOPPED")
-        self.note.setText("Stopped   •   Demo disarmed")
+        self.set_status("STOPPED")
+        self.note.setText("Stopped. Demo actions are off.")
         if self.mode == "RECORDING":
             self.cue.setText("Stopped")
             self.readings.reset("Stopped")
@@ -1592,7 +1796,7 @@ class Studio(W.QMainWindow):
         if self.trace:
             self.source.setText("Live session ended")
             self.note.setText(
-                "Stopped   •   Review or export before the next run. Up to 20 minutes of traces and 1,000 events retained. No audio."
+                "Review or export before the next run. Up to 20 minutes of traces and 1,000 events retained. No audio."
             )
 
     def closeEvent(self, event):

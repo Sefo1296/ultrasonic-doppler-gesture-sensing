@@ -1,5 +1,19 @@
 # Change log
 
+## 1.7 · Responsive desktop and presentation mode
+
+- Added compact navigation, page shortcuts and layouts that reflow with the available window width. Large windows keep a centered workspace. Scrollable tables retain readable column widths.
+- Added F11 presentation mode, manual arrow navigation and a visible exit control. Entering presentation mode leaves audio and demo permissions unchanged.
+- Reworked event review, attempt history and saved study dialogs for compact screens. Scrolling over a closed selector no longer changes the device, model or action.
+- Added automated checks for window resizing, replay continuity, presentation controls and the signal-only layout. The layout tests do not measure live recognition accuracy.
+
+## 1.6 · Desktop controls and settings
+
+- Added global pause and resume, replay from the end and independent slide autoplay controls. Live resume recalibrates and retains completed events with increasing IDs and active-time timestamps.
+- Grouped local settings into collapsible sections. Added the Ember theme, chart duration, replay speed and saved slide mappings.
+- Simplified the monitor and exhibition controls so the room check and microphone readings fit on a short laptop screen.
+- Verified playback and recovery with generated audio and a simulated duplex device. Physical gesture performance requires a live test. The classifier weights and recognition rules are unchanged.
+
 ## 1.5.1 · 21 December 2026 · Desktop palettes and presentation
 
 - Added Rose and Dusk. All five theme previews fit the Settings row at the minimum window width.

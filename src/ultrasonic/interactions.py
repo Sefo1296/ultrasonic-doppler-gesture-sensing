@@ -4,6 +4,7 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
+from .responsive import Row
 from .theme import colors
 from .widgets import box, card, label
 
@@ -170,7 +171,7 @@ class AnalysisButton(W.QPushButton):
         self.style().polish(self)
         if working:
             self.setMinimumWidth(self.sizeHint().width())
-        self.setText("Loading…" if working else self.idle_text)
+        self.setText("Loading" if working else self.idle_text)
         self.update_motion()
 
     def update_motion(self):
@@ -210,7 +211,7 @@ def loading_panel():
         return card(label(name, "tag"), placeholder(82), placeholder(148))
 
     panel = W.QWidget()
-    metrics = box(
+    metrics = Row(760,
         metric("CURRENT STATE"), metric("RADIAL SPEED   /   m/s"), metric("LAST EVENT")
     )
     for i, stretch in enumerate((3, 3, 5)):

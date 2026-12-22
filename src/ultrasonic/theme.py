@@ -118,7 +118,24 @@ DUSK = Colors(
     "#344336",
     True,
 )
-THEMES = {c.name: c for c in (CREAM, SAGE, GRAPHITE, ROSE, DUSK)}
+EMBER = Colors(
+    "Ember",
+    "#1c1815",
+    "#2b2520",
+    "#fff6e7",
+    "#d6c5b5",
+    "#8de2d2",
+    "#ffb453",
+    "#ff9f96",
+    "#ffcb8b",
+    "#9a8775",
+    "#533d23",
+    "#4f4235",
+    "#3b322a",
+    "#1e463e",
+    True,
+)
+THEMES = {c.name: c for c in (CREAM, SAGE, GRAPHITE, ROSE, DUSK, EMBER)}
 
 
 def colors(widget):
@@ -169,7 +186,7 @@ def stylesheet(c):
     faint = "#a6a7a8" if c.dark else "#796d5d"
     hover = "#ffbe9b" if c.dark else "#873317"
     pressed = "#ed9462" if c.dark else "#662510"
-    if c in (ROSE, DUSK):
+    if c in (ROSE, DUSK, EMBER):
         accent = G.QColor(c.right)
         hover = accent.lighter(110).name() if c.dark else accent.darker(117).name()
         pressed = accent.lighter(124).name() if c.dark else accent.darker(138).name()
@@ -180,6 +197,11 @@ QWidget {{background:{c.canvas}; color:{c.ink}; font:14px 'Segoe UI';
          selection-color:{c.paper}; selection-background-color:{c.right};}}
 QLabel, QCheckBox {{background:transparent;}}
 QToolTip {{color:{c.paper};background:{c.ink};border:1px solid {c.ink};padding:6px;}}
+QScrollBar:horizontal {{background:{c.soft};height:10px;margin:0;}}
+QScrollBar::handle:horizontal {{background:{c.grid};min-width:28px;border-radius:4px;}}
+QScrollBar::handle:horizontal:hover {{background:{c.muted};}}
+QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {{width:0;}}
+QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal {{background:none;}}
 QScrollBar:vertical {{background:{c.soft};width:10px;margin:0;}}
 QScrollBar::handle:vertical {{background:{c.grid};min-height:20px;border-radius:4px;}}
 QScrollBar::handle:vertical:hover {{background:{c.muted};}}
@@ -197,6 +219,16 @@ QDoubleSpinBox::down-arrow {{image:url("{ICONS}/down{variant}.svg");width:11px;h
 QComboBox QAbstractItemView {{background:{c.paper};color:{c.ink};border:1px solid {c.grid};
     selection-background-color:{c.selection};selection-color:{c.ink};outline:0;}}
 QFrame#card {{background:{c.paper};border:1px solid {c.edge};border-radius:14px;}}
+QFrame#section {{background:{c.paper};border:1px solid {c.edge};border-radius:10px;}}
+QWidget#sectionBody {{background:transparent;}}
+QPushButton#sectionToggle {{text-align:left;background:{c.paper};border:1px solid transparent;
+    padding:7px 15px;min-height:26px;font:600 16px 'Segoe UI';border-radius:9px;}}
+QPushButton#sectionToggle:hover {{background:{c.soft};}}
+QPushButton#sectionToggle:focus {{border-color:{c.left};}}
+QPushButton#sectionToggle {{image:url("{ICONS}/down{variant}.svg");image-position:right center;}}
+QPushButton#sectionToggle:checked {{image:url("{ICONS}/up{variant}.svg");color:{c.left};}}
+QPushButton[resume="true"] {{background:{c.left};border-color:{c.left};color:{c.paper};font-weight:700;}}
+QPushButton[resume="true"]:hover {{border-color:{c.ink};}}
 QLabel#heading {{font:600 23px 'Segoe UI';}}
 QLabel#muted {{color:{c.muted};font:13px 'Segoe UI';}}
 QLabel#tag {{font:600 12px 'Segoe UI';color:{c.right};letter-spacing:1px;}}

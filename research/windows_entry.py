@@ -43,7 +43,19 @@ def verify():
             w.note.text()
         )
         assert not w.demo.working and w.stage.currentIndex() == 1
-        w.timer.stop()
+        w.pause.click()
+        assert not w.timer.isActive() and w.pause.text() == "Resume"
+        w.seek(80)
+        w.nav.button(5).click()
+        w.display.expand.click()
+        app.processEvents()
+        assert all(s.body.isVisible() for s in w.display.sections.values())
+        assert w.pages.currentWidget().horizontalScrollBar().maximum() == 0
+        w.display.expand.click()
+        w.display.sections["Appearance"].toggle.click()
+        w.pause.click()
+        assert w.timer.isActive() and w.idx == 80 and w.pause.text() == "Pause"
+        w.pause.click()
         w.nav.button(4).click()
         app.processEvents()
         assert not w.arm.isChecked()
@@ -56,6 +68,10 @@ def verify():
         # Real classified synthetic events, including the return stroke.
         left, right = w.events[:2]
         w.arm.click()
+        w.autoplay.click()
+        assert w.slide_timer.isActive()
+        w.autoplay.click()
+        assert w.autoplay.text() == "Resume slides" and not w.slide_timer.isActive()
         w.dispatch(right)
         assert w.slide == 1
         w.dispatch(left)
@@ -88,6 +104,16 @@ def verify():
             w.nav.button(i).click()
             app.processEvents()
             assert not w.grab().isNull()
+        sizes = [(390, 740), (800, 500), (1024, 576), (1366, 680)]
+        for width, height in sizes:
+            w.resize(width, height)
+            for index in range(len(SOURCES)):
+                w.nav.button(index).click()
+                for _ in range(4):
+                    app.processEvents()
+                assert (w.width(), w.height()) == (width, height)
+                assert w.pages.currentWidget().horizontalScrollBar().maximum() == 0
+                assert w.emergency.isVisible() and w.pause.isVisible()
         if local:
             assert w.metrics["event_weak68_RF"]["n"] == 27
         assert (Path(sys._MEIPASS) / "ultrasonic/dsp.py").is_file()
@@ -98,8 +124,12 @@ def verify():
             models=len(models.available()),
             prediction=w.info["prediction"],
             pages=len(SOURCES),
+            window_sizes=sizes,
             themes=list(THEMES),
             review=True,
+            replay_resume=True,
+            settings_sections=len(w.display.sections),
+            slide_autoplay=True,
             event_search=True,
             loading_handoff=True,
             hold_feedback=True,

@@ -17,7 +17,7 @@ def luminance(value):
 
 
 def test_readout_contrast():
-    assert set(THEMES) == {"Cream", "Sage", "Graphite", "Rose", "Dusk"}
+    assert set(THEMES) == {"Cream", "Sage", "Graphite", "Rose", "Dusk", "Ember"}
     for c in THEMES.values():
         pairs = [
             (bg, ink)

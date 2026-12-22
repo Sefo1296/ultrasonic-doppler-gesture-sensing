@@ -70,8 +70,8 @@ Use the pinned Python 3.13 environment. The public build needs no fitted models 
 $py = '.\.venv-studio\Scripts\python.exe'
 & $py -m pip install --target .local\bundler pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11
 $env:PYTHONPATH = '.local\bundler;src'
-& $py research\build_windows.py dist\v1.5-public --signal-only
+& $py research\build_windows.py dist\v1.7-public --signal-only
 Remove-Item Env:PYTHONPATH
 ```
 
-For a private local installation with already fitted models and benchmarks, omit the flag and use a separate output folder such as `dist\v1.5`. Keep its models, settings, attempts and results private. Only package a fresh verified signal-only build for public distribution. Include runtime licenses and verify the extracted download. Choose a new destination if the output folder already exists. The build verifies locally fitted model contracts, four synthetic labels, six desktop screens and three themes, the return stroke and hold cue, review filtering and plotting, score calculation and the source files needed for session hashing. It writes a local verification receipt. A fresh verification uses the executable with `--verify` followed by a new path to a JSON file. The source checkout remains the training environment.
+For a private local installation with already fitted models and benchmarks, omit the flag and use a separate output folder such as `dist\v1.7`. Keep its models, settings, attempts and results private. Only package a fresh verified signal-only build for public distribution. Include runtime licenses and verify the extracted download. Choose a new destination if the output folder already exists. The build verifies locally fitted model contracts, four synthetic labels, six desktop pages at four window sizes, six themes, collapsible settings, replay resume, slide autoplay, the return stroke and hold cue, review filtering and plotting, score calculation and the source files needed for session hashing. It writes a local verification receipt. A fresh verification uses the executable with `--verify` followed by a new path to a JSON file. The source checkout remains the training environment.

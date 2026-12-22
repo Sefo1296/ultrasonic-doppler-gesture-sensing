@@ -4,13 +4,13 @@
 
 Extract the whole ZIP to a writable folder, then open **Doppler Studio.exe**. No Python installation is required. Choose **Play silent demo** for a device-free first run. An illustrated offline guide is included. The public edition uses signal processing and includes no trained models, recordings, benchmark outputs or personal settings.
 
-**Doppler Studio v1.5.1** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
+**Doppler Studio** is a Windows research application for recognizing LEFT, RIGHT, TOWARD, AWAY and IDLE using two laptop speakers and four microphone channels. It estimates radial-equivalent speed and relative displacement. It uses no camera. The software supports live audio and recorded replay. Physical performance of this release still needs prospective testing.
 
 **[Final engineering report 1.1 · 29 pages](docs/Ultrasonic%20Doppler%20Gesture%20Sensing%20-%20Final%20Report%201.1.pdf)** · [Progress archive v0.8 · 54 pages](docs/Ultrasonic%20Main%20Report%20Version%200.8%20December%202026.pdf) · [All weekly reports](docs/weekly/README.md) · Latest reports [08](docs/weekly/v8%20-%20Reproducing%20the%20classifier%20baseline.pdf) · [09](docs/weekly/v9%20-%20Automatic%20gesture%20recognition.pdf) · [10](docs/weekly/v10%20-%20Slow%20motion%20and%20gesture%20boundaries.pdf) · [11](docs/weekly/v11%20-%20Desktop%20release%20and%20verification.pdf)
 
 [Recognition results (engine 1.1)](docs/REPORT_v1_1.md) · [v1.0 engineering report](docs/FINAL_REPORT_v1.md) · [Model card](docs/MODEL_CARD.md) · [Intake audit](docs/FINAL_DEVELOPMENT_AUDIT.md) · [Research and reproduction](research/README.md) · [Change log](CHANGELOG.md)
 
-![Doppler Studio home and gesture workspace](docs/screens/v1.5/welcome.png)
+![Doppler Studio 1.7 research build in Ember](docs/screens/v1.7/home.png)
 
 For an offline presentation, open [docs/index.html](docs/index.html) in a local checkout. The simulator illustrates the slide controls without using a microphone or camera. The desktop download and external links require internet access.
 
@@ -30,17 +30,39 @@ Use **F** for full screen, arrow keys or Space to present, **P** for a separate 
 
 Rebuild with `python research/pitch/build.py` using the included screenshots and aggregate results. With the Studio dependencies installed, `python research/pitch/capture.py` can recreate the screenshots using synthetic replay.
 
-## Display settings
+## Desktop layouts in Studio 1.7
 
-Open **Settings** or press **Ctrl+,**. Version 1.5.1 offers Cream, Sage, Graphite, Rose and Dusk. The original 1.5 release offers the first three. Switch themes, toggle the chart grid or adjust interface animations. Changes apply immediately and persist in `.local/display.json`. **Restore display defaults** selects Cream, shows the grid and follows the system motion setting. Microphone consent stays separate.
+The private Windows build and source adapt to the space available after display scaling. On narrow windows, the page selector at the top left replaces the tab strip. **Ctrl+1** through **Ctrl+6** switch pages. Charts, settings, and device controls stack vertically where needed. Scroll within a wide table to see additional columns. Pause and Stop stay in the header.
 
-![Display settings with five themes](docs/screens/v1.5.1/settings.png)
+[Compact monitor](docs/screens/v1.7/compact.png) · [Full-screen presentation](docs/screens/v1.7/fullshow.png)
+
+In **Slide demo**, choose **Present** or press **F11**. Use the arrow keys to navigate manually. For touchless control, start the monitor and enable demo actions before entering full screen. **F11** or **Exit show** restores the workspace. **Esc** also stops the stream and disarms the demo.
+
+## Settings and playback
+
+These controls are in the source and private build. The public 1.5.1 download above retains its original five themes and controls.
+
+Open **Settings** with **Ctrl+,**. Expand a section or choose **Expand all**. Changes in Settings and the corresponding task page stay in sync. The Validation section appears when local benchmark data are installed.
+
+- **Appearance** offers Cream, Sage, Graphite, Rose, Dusk and Ember. Select **Restore display defaults** for Cream, the chart grid and your system motion preference.
+- **Audio and calibration** lets you choose the input, output and tone amplitude. Use **Check and save** for the local profile. Confirm microphone and speaker use separately in Devices.
+- **Recognition and playback** includes model and channel choices, 5, 10 or 20 seconds of chart history and replay speeds from 0.25× to 2×. Playback speed changes the viewing pace only. Time, speed and displacement still use the recorded sample rate.
+- **Guided study** and **Validation** link to the same protocols, distances, recording sets and methods used on their respective pages.
+- **Slide controls** saves the four gesture mappings. Demo actions always start disabled. With actions enabled, **Play slides**, **Pause slides** and **Resume slides** control the demo timer separately from the audio.
+
+Appearance, replay speed, chart window and mappings persist in `.local/display.json`.
+
+![Settings in Ember with six themes and collapsible sections](docs/screens/v1.7/settings.png)
+
+Press **Ctrl+Space** or use **Pause** and **Resume** beside Stop on any page. [Paused replay](docs/screens/v1.7/pause.png) keeps the frame position. Seeking pauses playback. **Replay** starts again at the end.
+
+During live input, **Pause** closes the audio stream, disarms slide actions and discards any unfinished gesture. Completed events and charts remain available. **Resume** reopens the same devices. Hold still until **IDLE** and re-enable slide actions when ready. The time axis excludes time spent paused. **Stop** or **Esc** ends the session and unlocks the device and model choices.
 
 [Dusk monitor](docs/screens/v1.5.1/monitor.png) · [Rose study view](docs/screens/v1.5.1/guided.png) · [Graphite monitor](docs/screens/v1.5/graphite.png) · [Sage study view](docs/screens/v1.5/sage.png)
 
 ## Run from source or a private research build
 
-The private build includes locally fitted classifiers and uses the **v1.1 signal engine, model files and results paths**. It opens directly from `dist\v1.5.1\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
+The private build includes locally fitted classifiers and uses the **v1.1 signal engine, model files and results paths**. It opens directly from `dist\v1.7\Doppler Studio\Doppler Studio.exe`. Keep the executable beside its `_internal`, `models` and `results` folders. A standalone installation stores its own device profile, study recordings and exports under this folder. Use a writable local folder and keep it private.
 
 From the repository root in PowerShell, use the command below after [setup](#clean-setup-and-cli). Both launchers start with audio off.
 

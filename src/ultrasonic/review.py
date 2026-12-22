@@ -7,15 +7,16 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
 
 from .interactions import transition
+from .responsive import ResponsiveDialog, Row
 from .theme import colors, plot_axes
 from .widgets import box, button, card, carrier_key, fill, fmt, grid, label
 
 
-class Review(W.QDialog):
+class Review(ResponsiveDialog):
     def __init__(self, events, frames, info, parent):
         super().__init__(parent)
         self.colors = c = colors(parent)
-        self.setWindowTitle("Doppler Studio   •   Event review")
+        self.setWindowTitle("Event review")
         self.resize(min(parent.width(), 1100), min(parent.height(), 680))
         self.events = list(reversed(events))
         self.times = np.array([f.t for f in frames])
@@ -27,7 +28,7 @@ class Review(W.QDialog):
         self.caution.setWordWrap(True)
         self.caution.setStyleSheet(f"color:{c.warning}")
         self.chart = pg.PlotWidget(background=c.paper)
-        self.chart.setMinimumSize(340, 135)
+        self.chart.setMinimumSize(225, 135)
         self.chart.hideButtons()
         self.chart.setMenuEnabled(False)
         self.chart.setMouseEnabled(False, False)
@@ -101,17 +102,16 @@ class Review(W.QDialog):
         self.motion = getattr(parent, "motion", None)
         self.search_open = False
         layout = box(
-            box(
+            Row(950,
                 label("Event review", "heading"),
                 self.summary,
                 None,
                 self.search,
-                self.search_btn,
-                done,
+                box(self.search_btn, done),
             ),
             self.rows,
             card(
-                box(self.heading, None, carrier_key()),
+                Row(650, self.heading, None, carrier_key()),
                 self.chart,
                 self.votes,
                 self.reading,
@@ -126,7 +126,7 @@ class Review(W.QDialog):
         layout.setContentsMargins(18, 14, 18, 14)
         layout.setStretch(1, 2)
         layout.setStretch(2, 3)
-        self.setLayout(layout)
+        self.install_content(layout)
         self.rows.currentCellChanged.connect(self.inspect)
         self.filter_rows("")
 
@@ -182,7 +182,7 @@ class Review(W.QDialog):
             self.rows.setRowHidden(i, not match)
         count = f"{len(matches)} of " if terms else ""
         self.summary.setText(
-            f"{self.origin}   /   {count}{len(self.events)} events   •   {self.model}"
+            f"{self.origin}   /   {count}{len(self.events)} events     {self.model}"
         )
         self.chart.setVisible(bool(matches))
         if matches:
@@ -203,13 +203,13 @@ class Review(W.QDialog):
             return
         event = self.events[row]
         self.heading.setText(
-            f"#{event.id:02}   {event.label}    /    {event.start:.2f} – {event.end:.2f} s"
+            f"#{event.id:02}   {event.label}    /    {event.start:.2f}–{event.end:.2f}\u00a0s"
         )
         self.votes.setText(
-            f"Model {event.model_vote or '—'}   •   DSP {event.dsp}   •   Sustained phase {event.phase_pair or '—'}   •   Decision delay {1000 * (event.decision - event.end):.0f} ms"
+            f"Model {event.model_vote or '—'}     DSP {event.dsp}     Sustained phase {event.phase_pair or '—'}     Decision delay {1000 * (event.decision - event.end):.0f} ms"
         )
         self.reading.setText(
-            f"Radial mean {fmt(event.mean)} m/s   •   Peak {fmt(event.peak)} m/s   •   Δ {fmt(event.displacement)} m   •   {event.carrier / 1000:g} kHz measured for {event.measured_s:.2f} s"
+            f"Radial mean {fmt(event.mean)} m/s     Peak {fmt(event.peak)} m/s     Δ {fmt(event.displacement)} m     {event.carrier / 1000:g} kHz measured for {event.measured_s:.2f} s"
         )
         left, right = event.start - 0.15, event.end + 0.15
         use = (self.times >= left) & (self.times <= right)

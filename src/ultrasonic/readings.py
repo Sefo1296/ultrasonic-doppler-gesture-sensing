@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PySide6 import QtWidgets as W
 
+from .responsive import ResponsiveDialog, Row, Tiles
 from .widgets import box, button, fill, grid, label
 
 EMPTY = "—"
@@ -80,7 +81,7 @@ class TrialReadings(W.QFrame):
         super().__init__()
         self.setObjectName("card")
         self.fields = []
-        layout = box(space=16)
+        layout = Tiles([(850, 5), (620, 3), (0, 2)], space=9)
         layout.setContentsMargins(16, 8, 16, 8)
         self.caption = label("", "tag")
         for heading in [
@@ -96,7 +97,7 @@ class TrialReadings(W.QFrame):
             value.setAccessibleName(title.text())
             layout.addLayout(
                 box(title, value, vertical=True, space=1),
-                3 if heading is self.caption else 2,
+                0, len(self.fields) - 1,
             )
         self.setLayout(layout)
         self.setToolTip(
@@ -119,10 +120,10 @@ class TrialReadings(W.QFrame):
         return reason
 
 
-class AttemptHistory(W.QDialog):
+class AttemptHistory(ResponsiveDialog):
     def __init__(self, folder, rows, parent):
         super().__init__(parent)
-        self.setWindowTitle("Doppler Studio   •   Attempt history")
+        self.setWindowTitle("Attempt history")
         self.resize(min(parent.width(), 1100), min(parent.height(), 570))
         self.table = grid(
             [
@@ -139,7 +140,7 @@ class AttemptHistory(W.QDialog):
             len(rows),
         )
         self.table.setAlternatingRowColors(True)
-        self.table.setMinimumSize(890, 200)
+        self.table.setMinimumHeight(200)
         for i, row in enumerate(reversed(rows)):
             values, reason = readings(folder, row)
             fill(
@@ -159,7 +160,7 @@ class AttemptHistory(W.QDialog):
                     reason or "Original estimate. A dash means no saved reading."
                 )
         layout = box(
-            box(
+            Row(590,
                 label("Attempt history", "heading"),
                 None,
                 label(f"{len(rows)} saved   /   Newest first", "muted"),
@@ -179,5 +180,5 @@ class AttemptHistory(W.QDialog):
             ),
             vertical=True,
         )
-        layout.setContentsMargins(20, 18, 20, 18)
-        self.setLayout(layout)
+        layout.setContentsMargins(14, 12, 14, 12)
+        self.install_content(layout)

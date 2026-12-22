@@ -91,7 +91,7 @@ def plan(n=5, seed=42, left=15.0, right=15.0):
 
 def prompt(row):
     return (
-        f"{row['expected']}   •   {row['origin']}  →  {row['destination']}\n"
+        f"{row['expected']}     {row['origin']}  →  {row['destination']}\n"
         f"{row['tier']}    {row['target_cm']:g} cm   /   {row['target_s']:.2f} s   /   {row['target_mps']:.3f} m/s target"
     )
 
@@ -179,9 +179,9 @@ def take(folder, hand, settings, model, notify, stop):
     duration = 8.5 if spec["tier"] in ("EDGE", "VERTICAL") else 6.5
     stem = f"t{trial:02d}_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     chunks = []
-    cues = [(0, "3"), (1, "2"), (2, "1"), (3, "GO  •  Hold until STOP")]
+    cues = [(0, "3"), (1, "2"), (2, "1"), (3, "GO. Hold until STOP")]
     go = None
-    notify("Settle • Stay still")
+    notify("Settle. Stay still")
     with Duplex(*settings) as stream:
         while len(chunks) * HOP < duration * FS:
             if stop.is_set():

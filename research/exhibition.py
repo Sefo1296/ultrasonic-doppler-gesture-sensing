@@ -58,7 +58,7 @@ def check_room(settings, send, stop, model_name):
             second = start // FS
             if last_second != second:
                 send(
-                    f"Keep hands away from the keyboard. Checking for {DURATION - second} more seconds…"
+                    f"Keep hands away from the keyboard. Checking for {DURATION - second} more seconds."
                 )
                 last_second = second
             if start + len(samples) >= DURATION * FS:
@@ -83,16 +83,16 @@ class Exhibition(app.Studio):
             "muted",
         )
         self.readout.setWordWrap(True)
-        layout.insertWidget(
-            3,
-            card(
-                box(label("Exhibition", "heading"), None, self.sample, self.room),
-                self.readout,
-            ),
-        )
+        booth = app.Row(840, label("Exhibition", "heading"), self.readout,
+                        app.Row(485, self.sample, self.room), space=10)
+        booth.setStretch(1, 1)
+        layout.insertWidget(3, card(booth))
         return layout
 
     def start_room(self):
+        if self.mode == "PAUSED":
+            self.note.setText("Stop the paused session before checking the room.")
+            return
         if not self.ready():
             return
         model_name = self.model.currentData()
@@ -103,20 +103,20 @@ class Exhibition(app.Studio):
             3,
         ):
             self.readout.setText(
-                "Choose Signal only or Random Forest / 2+3 · event with All inputs in Monitor."
+                "Choose Signal only or Random Forest / 2+3 (event) with All inputs in Monitor."
             )
             return
         settings = self.settings()
         self.arm.setChecked(False)
-        self.readout.setText("Starting… Keep still.")
-        self.note.setText("Room check   •   Esc stops audio")
+        self.readout.setText("Keep still until the check finishes.")
+        self.note.setText("Press Esc to stop the room check.")
         self.run(
             "ROOM CHECK",
             lambda send, stop: check_room(settings, send, stop, model_name),
         )
 
     def show_swipe(self):
-        if self.busy():
+        if self.busy() or self.mode == "PAUSED":
             self.note.setText("Press Esc to stop the current stream before replay.")
             return
         self.arm.setChecked(False)
@@ -147,7 +147,7 @@ class Exhibition(app.Studio):
             and not self.worker.cancel.is_set()
         ):
             self.readout.setText(value)
-            self.note.setText("Room check complete   •   Audio closed")
+            self.note.setText("Room check complete. Audio closed.")
             self.mode = ""
         super().finished(value)
 
@@ -164,7 +164,11 @@ class Exhibition(app.Studio):
 
 
 if __name__ == "__main__":
-    profile_dir = ROOT / "dist/v1.5.1/Doppler Studio/.local"
+    profile_dir = ROOT / "dist/v1.7/Doppler Studio/.local"
+    if not (profile_dir / "devices.json").is_file():
+        profile_dir = ROOT / "dist/v1.6/Doppler Studio/.local"
+    if not (profile_dir / "devices.json").is_file():
+        profile_dir = ROOT / "dist/v1.5.1/Doppler Studio/.local"
     if (profile_dir / "devices.json").is_file():
         app.PROFILE = profile_dir / "devices.json"
     if (profile_dir / "display.json").is_file():
